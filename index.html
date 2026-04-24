@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BusVivo — Rastreo en Tiempo Real</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep:     #050a12;
+    --bg-panel:    #0b1423;
+    --bg-card:     #0f1e35;
+    --bg-card2:    #132240;
+    --neon-cyan:   #00e5ff;
+    --neon-green:  #39ff6e;
+    --neon-orange: #ff6b1a;
+    --neon-yellow: #ffe135;
+    --neon-pink:   #ff3fa4;
+    --text-main:   #cde4f5;
+    --text-dim:    #5d7fa0;
+    --text-label:  #2a4a6e;
+    --border:      rgba(0,229,255,0.12);
+    --border-glow: rgba(0,229,255,0.35);
+    --grid-color:  rgba(0,100,180,0.07);
+    --shadow-cyan: 0 0 20px rgba(0,229,255,0.25);
+    --shadow-green: 0 0 16px rgba(57,255,110,0.3);
+    --r: 10px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: 'Exo 2', sans-serif;
+    overflow: hidden;
+  }
+
+  /* ── LAYOUT ── */
+  #app {
+    display: grid;
+    grid-template-rows: 52px 1fr;
+    grid-template-columns: 1fr 340px;
+    grid-template-areas:
+      "header header"
+      "map    sidebar";
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── HEADER ── */
+  header {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    background: rgba(5,10,18,0.97);
+    border-bottom: 1px solid var(--border-glow);
+    z-index: 100;
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-icon {
+    width: 32px; height: 32px;
+    background: var(--neon-cyan);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: var(--shadow-cyan);
+    flex-shrink: 0;
+  }
+  .brand-name {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 14px rgba(0,229,255,0.5);
+  }
+  .brand-tagline {
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    display: none;
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+  }
+  .hstat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .hstat-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--neon-cyan);
+  }
+  .hstat-lbl {
+    font-size: 9px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+  }
+
+  .header-live {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    background: rgba(57,255,110,0.1);
+    border: 1px solid rgba(57,255,110,0.3);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--neon-green);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .live-dot {
+    width: 7px; height: 7px;
+    background: var(--neon-green);
+    border-radius: 50%;
+    animation: pulse-dot 1s ease-in-out infinite;
+    box-shadow: var(--shadow-green);
+  }
+  @keyframes pulse-dot {
+    0%,100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(1.4); opacity: 0.6; }
+  }
+
+  .header-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── MAP ── */
+  #map-wrap {
+    grid-area: map;
+    position: relative;
+    overflow: hidden;
+    background: var(--bg-deep);
+  }
+
+  #map-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* map overlays */
+  .map-badge {
+    position: absolute;
+    bottom: 14px;
+    left: 14px;
+    background: rgba(5,10,18,0.85);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 11px;
+    color: var(--text-dim);
+    backdrop-filter: blur(6px);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .map-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  .zoom-controls {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .zoom-btn {
+    width: 34px; height: 34px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--neon-cyan);
+    font-size: 20px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s, box-shadow .15s;
+  }
+  .zoom-btn:hover {
+    background: var(--bg-card2);
+    box-shadow: var(--shadow-cyan);
+  }
+
+  /* tooltip */
+  #tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: rgba(5,10,18,0.95);
+    border: 1px solid var(--neon-cyan);
+    border-radius: var(--r);
+    padding: 12px 16px;
+    min-width: 180px;
+    box-shadow: var(--shadow-cyan);
+    font-size: 12px;
+    display: none;
+    z-index: 50;
+    backdrop-filter: blur(8px);
+  }
+  #tooltip .tt-title {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--neon-cyan);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #tooltip .tt-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 3px;
+    color: var(--text-dim);
+  }
+  #tooltip .tt-val {
+    color: var(--text-main);
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    grid-area: sidebar;
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 12px 4px;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'Exo 2', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color .2s, border-color .2s;
+  }
+  .tab-btn.active {
+    color: var(--neon-cyan);
+    border-bottom-color: var(--neon-cyan);
+  }
+
+  .tab-panel { display: none; flex: 1; overflow-y: auto; padding: 14px; flex-direction: column; gap: 10px; }
+  .tab-panel.active { display: flex; }
+
+  /* scrollbar */
+  .tab-panel::-webkit-scrollbar { width: 4px; }
+  .tab-panel::-webkit-scrollbar-track { background: transparent; }
+  .tab-panel::-webkit-scrollbar-thumb { background: var(--text-label); border-radius: 4px; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 14px;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .card:hover {
+    border-color: var(--border-glow);
+    box-shadow: var(--shadow-cyan);
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .card-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 700;
+  }
+  .badge-green  { background: rgba(57,255,110,0.15); color: var(--neon-green); }
+  .badge-orange { background: rgba(255,107,26,0.15); color: var(--neon-orange); }
+  .badge-cyan   { background: rgba(0,229,255,0.12); color: var(--neon-cyan); }
+  .badge-yellow { background: rgba(255,225,53,0.12); color: var(--neon-yellow); }
+  .badge-pink   { background: rgba(255,63,164,0.12); color: var(--neon-pink); }
+
+  .card-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 12px;
+  }
+  .card-row:last-child { border-bottom: none; }
+  .cr-label { color: var(--text-dim); }
+  .cr-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 12px;
+  }
+
+  /* progress bar */
+  .prog-bar {
+    width: 100%;
+    height: 5px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .prog-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 1s ease;
+  }
+
+  /* bus route item */
+  .bus-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 12px;
+    cursor: pointer;
+    transition: all .2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .bus-item::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 3px 0 0 3px;
+  }
+  .bus-item:hover {
+    border-color: var(--border-glow);
+    transform: translateX(2px);
+  }
+
+  .bus-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .bus-num {
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+  }
+  .bus-dest {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 1px;
+  }
+
+  .bus-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .bus-metric {
+    background: rgba(255,255,255,0.04);
+    border-radius: 6px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  .bm-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    display: block;
+  }
+  .bm-lbl {
+    font-size: 9px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 1px;
+  }
+
+  /* stop item */
+  .stop-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 12px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .stop-item:hover {
+    border-color: var(--border-glow);
+    box-shadow: var(--shadow-cyan);
+  }
+  .stop-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .stop-icon {
+    width: 26px; height: 26px;
+    background: rgba(0,229,255,0.15);
+    border: 1px solid var(--neon-cyan);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+  .stop-name { font-size: 13px; font-weight: 700; }
+  .stop-dist {
+    margin-left: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--neon-cyan);
+    font-weight: 700;
+  }
+  .stop-routes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .route-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* traffic widget */
+  .traffic-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .t-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .t-name { color: var(--text-dim); width: 90px; flex-shrink: 0; }
+  .t-bar-bg {
+    flex: 1;
+    height: 8px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .t-bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 1.5s ease;
+  }
+  .t-pct {
+    width: 32px;
+    text-align: right;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* mini gauge */
+  .gauges {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .gauge {
+    background: var(--bg-card2);
+    border-radius: 8px;
+    padding: 12px 8px 8px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .gauge-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .gauge-unit { font-size: 10px; color: var(--text-dim); }
+  .gauge-lbl {
+    font-size: 9px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-top: 4px;
+  }
+
+  /* mini sparkline */
+  .spark-canvas { width: 100%; height: 36px; }
+
+  /* incident item */
+  .incident {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px;
+    background: var(--bg-card);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .incident-icon {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .incident-body {}
+  .incident-title { font-weight: 700; margin-bottom: 2px; }
+  .incident-sub { color: var(--text-dim); font-size: 11px; }
+
+  /* ── MOBILE BOTTOM SHEET ── */
+  #mobile-sheet {
+    display: none;
+  }
+
+  /* ── SECTION LABELS ── */
+  .section-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--text-label);
+    font-weight: 700;
+    padding: 6px 0 4px;
+  }
+
+  /* ── SEARCH BAR ── */
+  .search-wrap {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 30;
+    display: flex;
+    gap: 8px;
+  }
+  .search-input {
+    background: rgba(5,10,18,0.9);
+    border: 1px solid var(--border-glow);
+    border-radius: 8px;
+    color: var(--text-main);
+    font-family: 'Exo 2', sans-serif;
+    font-size: 13px;
+    padding: 8px 14px;
+    outline: none;
+    width: 220px;
+    backdrop-filter: blur(8px);
+    transition: box-shadow .2s;
+  }
+  .search-input:focus { box-shadow: var(--shadow-cyan); }
+  .search-input::placeholder { color: var(--text-dim); }
+
+  /* ── MOBILE STYLES ── */
+  @media (max-width: 768px) {
+    #app {
+      grid-template-rows: 52px 1fr auto;
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "header"
+        "map"
+        "sidebar";
+    }
+
+    #sidebar {
+      grid-area: sidebar;
+      border-left: none;
+      border-top: 1px solid var(--border);
+      height: 42vh;
+    }
+
+    .header-stats { display: none; }
+    .brand-tagline { display: block; }
+
+    .search-input { width: 160px; font-size: 12px; }
+
+    html, body { overflow: hidden; }
+    #app { overflow: hidden; }
+    #map-wrap { overflow: hidden; }
+    #sidebar { overflow: hidden; }
+  }
+
+  @media (max-width: 480px) {
+    .header-live span:not(.live-dot) { display: none; }
+    .header-time { display: none; }
+    .brand-name { font-size: 17px; }
+  }
+
+  /* Animations */
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .card, .bus-item, .stop-item, .incident {
+    animation: fadeInUp .3s ease both;
+  }
+
+  /* grid background for map */
+  .map-grid-overlay {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--grid-color) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* notification toast */
+  #toast {
+    position: fixed;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%) translateY(30px);
+    background: var(--bg-card2);
+    border: 1px solid var(--neon-cyan);
+    border-radius: 20px;
+    padding: 8px 20px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--neon-cyan);
+    box-shadow: var(--shadow-cyan);
+    z-index: 200;
+    opacity: 0;
+    transition: opacity .3s, transform .3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🚌</div>
+      <div>
+        <div class="brand-name">BusVivo</div>
+        <div class="brand-tagline">Rastreo en tiempo real</div>
+      </div>
+    </div>
+
+    <div class="header-stats">
+      <div class="hstat">
+        <div class="hstat-val" id="h-buses">14</div>
+        <div class="hstat-lbl">Buses activos</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="h-stops">8</div>
+        <div class="hstat-lbl">Paradas cercanas</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="h-avg">3.2 min</div>
+        <div class="hstat-lbl">Próx. llegada</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="h-traffic" style="color:var(--neon-yellow)">Mod.</div>
+        <div class="hstat-lbl">Tráfico</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;">
+      <div class="header-live">
+        <div class="live-dot"></div>
+        <span>En vivo</span>
+      </div>
+      <div class="header-time" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- MAP -->
+  <div id="map-wrap">
+    <div class="map-grid-overlay"></div>
+    <canvas id="map-canvas"></canvas>
+
+    <div class="search-wrap">
+      <input class="search-input" type="text" placeholder="🔍 Buscar parada o ruta…" id="search-input">
+    </div>
+
+    <div class="map-badge">
+      <div class="map-badge-row">
+        <div class="dot" style="background:var(--neon-cyan);box-shadow:0 0 6px var(--neon-cyan)"></div>
+        <span>Parada de autobús</span>
+      </div>
+      <div class="map-badge-row">
+        <div class="dot" style="background:var(--neon-green);box-shadow:0 0 6px var(--neon-green)"></div>
+        <span>Bus en movimiento</span>
+      </div>
+      <div class="map-badge-row">
+        <div class="dot" style="background:var(--neon-orange);box-shadow:0 0 6px var(--neon-orange)"></div>
+        <span>Tráfico alto</span>
+      </div>
+      <div class="map-badge-row">
+        <div class="dot" style="background:rgba(255,255,255,0.25)"></div>
+        <span>Tu ubicación</span>
+      </div>
+    </div>
+
+    <div class="zoom-controls">
+      <button class="zoom-btn" id="zoom-in">+</button>
+      <button class="zoom-btn" id="zoom-out">−</button>
+    </div>
+
+    <div id="tooltip">
+      <div class="tt-title" id="tt-title">🚌 Bus 42</div>
+      <div class="tt-row"><span class="cr-label">Ruta</span><span class="tt-val" id="tt-ruta">—</span></div>
+      <div class="tt-row"><span class="cr-label">Velocidad</span><span class="tt-val" id="tt-vel">—</span></div>
+      <div class="tt-row"><span class="cr-label">Distancia</span><span class="tt-val" id="tt-dist">—</span></div>
+      <div class="tt-row"><span class="cr-label">Llegada en</span><span class="tt-val" id="tt-eta">—</span></div>
+      <div class="tt-row"><span class="cr-label">Pasajeros</span><span class="tt-val" id="tt-pass">—</span></div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sidebar-tabs">
+      <button class="tab-btn active" data-tab="buses">🚌 Buses</button>
+      <button class="tab-btn" data-tab="paradas">📍 Paradas</button>
+      <button class="tab-btn" data-tab="trafico">🚦 Tráfico</button>
+      <button class="tab-btn" data-tab="info">📊 Info</button>
+    </div>
+
+    <!-- TAB: BUSES -->
+    <div class="tab-panel active" id="tab-buses">
+      <div class="section-label">Buses activos cerca de ti</div>
+      <div id="buses-list"></div>
+    </div>
+
+    <!-- TAB: PARADAS -->
+    <div class="tab-panel" id="tab-paradas">
+      <div class="section-label">Paradas más cercanas</div>
+      <div id="stops-list"></div>
+    </div>
+
+    <!-- TAB: TRÁFICO -->
+    <div class="tab-panel" id="tab-trafico">
+      <div class="section-label">Estado del tráfico</div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🚦 Congestión por vía</div>
+          <div class="card-badge badge-yellow">Moderado</div>
+        </div>
+        <div class="traffic-bar-wrap" id="traffic-bars"></div>
+      </div>
+
+      <div class="section-label">Métricas generales</div>
+      <div class="gauges" id="gauges"></div>
+
+      <div class="section-label">Incidencias</div>
+      <div id="incidents-list"></div>
+
+      <div class="section-label">Velocidad promedio (últimas 2h)</div>
+      <div class="card" style="padding:10px;">
+        <canvas class="spark-canvas" id="spark"></canvas>
+      </div>
+    </div>
+
+    <!-- TAB: INFO -->
+    <div class="tab-panel" id="tab-info">
+      <div class="section-label">Resumen del sistema</div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📋 Estado general</div>
+          <div class="card-badge badge-green">Operativo</div>
+        </div>
+        <div class="card-row"><span class="cr-label">Buses totales</span><span class="cr-val" style="color:var(--neon-cyan)">47</span></div>
+        <div class="card-row"><span class="cr-label">En ruta ahora</span><span class="cr-val" style="color:var(--neon-green)">38</span></div>
+        <div class="card-row"><span class="cr-label">En mantenimiento</span><span class="cr-val" style="color:var(--neon-orange)">9</span></div>
+        <div class="card-row"><span class="cr-label">Rutas activas</span><span class="cr-val">12 / 12</span></div>
+        <div class="card-row"><span class="cr-label">Paradas totales</span><span class="cr-val">143</span></div>
+        <div class="card-row"><span class="cr-label">Pasajeros hoy</span><span class="cr-val" id="passenger-count">12,480</span></div>
+      </div>
+
+      <div class="section-label">Satisfacción del servicio</div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">⭐ Valoración promedio</div>
+          <div class="card-badge badge-cyan">4.3 / 5</div>
+        </div>
+        <div style="margin-bottom:6px;font-size:11px;color:var(--text-dim);">Puntualidad</div>
+        <div class="prog-bar"><div class="prog-fill" style="width:78%;background:var(--neon-green);"></div></div>
+        <div style="margin:8px 0 6px;font-size:11px;color:var(--text-dim);">Limpieza</div>
+        <div class="prog-bar"><div class="prog-fill" style="width:85%;background:var(--neon-cyan);"></div></div>
+        <div style="margin:8px 0 6px;font-size:11px;color:var(--text-dim);">Comodidad</div>
+        <div class="prog-bar"><div class="prog-fill" style="width:70%;background:var(--neon-yellow);"></div></div>
+      </div>
+
+      <div class="section-label">Tiempo real del sistema</div>
+      <div class="card">
+        <div class="card-row"><span class="cr-label">Última actualización</span><span class="cr-val" id="last-upd">—</span></div>
+        <div class="card-row"><span class="cr-label">Latencia GPS</span><span class="cr-val" style="color:var(--neon-green)">42 ms</span></div>
+        <div class="card-row"><span class="cr-label">Precisión GPS</span><span class="cr-val">±4.2 m</span></div>
+        <div class="card-row"><span class="cr-label">Cobertura red</span><span class="cr-val" style="color:var(--neon-green)">98.7%</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast">🚌 Bus actualizado</div>
+
+<script>
+// ──────────────────────────────────────────────────────────────────────
+// ROAD NETWORK — nodes (normalized 0-1) + adjacency graph
+// ──────────────────────────────────────────────────────────────────────
+// Nodes are the intersections and endpoints of the 6 streets:
+//   Av. Principal (y=0.38), Calle 5 (y=0.62), Bulevar Central (x=0.42),
+//   Ruta Costera (x=0.68), Diagonal Norte, Diagonal Sur
+const NODES = [
+  {x:0.42, y:0.03},  // 0  Bulevar Norte extremo
+  {x:0.42, y:0.38},  // 1  ★ Bulevar × Av.Principal × DiagNorte
+  {x:0.42, y:0.62},  // 2  ★ Bulevar × Calle5
+  {x:0.42, y:0.97},  // 3  Bulevar Sur extremo
+  {x:0.03, y:0.38},  // 4  Av.Principal Oeste extremo
+  {x:0.68, y:0.38},  // 5  ★ Av.Principal × Ruta Costera
+  {x:0.97, y:0.38},  // 6  Av.Principal Este extremo
+  {x:0.68, y:0.03},  // 7  Ruta Costera Norte extremo
+  {x:0.68, y:0.62},  // 8  ★ Ruta Costera × Calle5 × DiagSur
+  {x:0.68, y:0.97},  // 9  Ruta Costera Sur extremo
+  {x:0.03, y:0.62},  // 10 Calle5 Oeste extremo
+  {x:0.97, y:0.62},  // 11 Calle5 Este extremo
+  {x:0.20, y:0.03},  // 12 Diagonal Norte inicio
+  {x:0.57, y:0.62},  // 13 ★ Diagonal Norte × Calle5
+  {x:0.80, y:0.97},  // 14 Diagonal Norte fin
+  {x:0.03, y:0.22},  // 15 Diagonal Sur inicio
+  {x:0.30, y:0.38},  // 16 ★ Diagonal Sur × Av.Principal
+  {x:0.97, y:0.78},  // 17 Diagonal Sur fin
+];
+
+const ADJ = Array.from({length: NODES.length}, () => []);
+function ae(a, b) { ADJ[a].push(b); ADJ[b].push(a); }
+// Bulevar Central
+ae(0,1); ae(1,2); ae(2,3);
+// Av. Principal  (includes diagonal-sur crossing at node 16)
+ae(4,16); ae(16,1); ae(1,5); ae(5,6);
+// Ruta Costera
+ae(7,5); ae(5,8); ae(8,9);
+// Calle 5 (includes diagonal-norte crossing at node 13)
+ae(10,2); ae(2,13); ae(13,8); ae(8,11);
+// Diagonal Norte  (12 → node1 ≈ intersection, node1 → 13 → 14)
+ae(12,1); ae(1,13); ae(13,14);
+// Diagonal Sur  (15 → 16 → 8 → 17)
+ae(15,16); ae(16,8); ae(8,17);
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+// ──────────────────────────────────────────────────────────────────────
+// DATA SIMULATION
+// ──────────────────────────────────────────────────────────────────────
+const ROUTES = [
+  { id: 1, num: '42', dest: 'Centro — Aeropuerto', color: '#00e5ff', stops: ['Plaza Mayor','Torre Norte','Av. Libertad','Terminal Aérea'] },
+  { id: 2, num: '7A', dest: 'Universidad — Puerto', color: '#39ff6e', stops: ['Campus Sur','Mercado','Muelle Grande','Puerto Viejo'] },
+  { id: 3, num: '15', dest: 'Parque — Hospital', color: '#ff6b1a', stops: ['Parque Central','Clínica 1','Hospital Norte','Emergencias'] },
+  { id: 4, num: 'X3', dest: 'Exprés Periférico', color: '#ffe135', stops: ['Terminal A','Intersección','Periférico Norte'] },
+  { id: 5, num: '22', dest: 'Zona Industrial — Playa', color: '#ff3fa4', stops: ['Fábrica','Playa Sur','Boulevard'] },
+];
+
+const STOPS = [
+  { name: 'Plaza Mayor',    dist: 0.15, routes: ['42','7A'], x: 0.42, y: 0.38 },
+  { name: 'Torre Norte',    dist: 0.28, routes: ['42','22'], x: 0.55, y: 0.25 },
+  { name: 'Campus Sur',     dist: 0.41, routes: ['7A','15'], x: 0.30, y: 0.58 },
+  { name: 'Parque Central', dist: 0.55, routes: ['15','X3'], x: 0.65, y: 0.50 },
+  { name: 'Mercado',        dist: 0.68, routes: ['7A','42'], x: 0.75, y: 0.65 },
+  { name: 'Clínica 1',      dist: 0.72, routes: ['15'],      x: 0.20, y: 0.42 },
+  { name: 'Terminal A',     dist: 0.85, routes: ['X3','22'], x: 0.48, y: 0.72 },
+  { name: 'Av. Libertad',   dist: 0.93, routes: ['42','22'], x: 0.82, y: 0.30 },
+];
+
+const STREETS = [
+  { x1:.0, y1:.38, x2:1,  y2:.38, traffic: 0.62, name: 'Av. Principal' },
+  { x1:.0, y1:.62, x2:1,  y2:.62, traffic: 0.44, name: 'Calle 5 Norte' },
+  { x1:.42,y1:.0,  x2:.42,y2:1,   traffic: 0.80, name: 'Bulevar Central' },
+  { x1:.68,y1:.0,  x2:.68,y2:1,   traffic: 0.29, name: 'Ruta Costera' },
+  { x1:.20,y1:.0,  x2:.80,y2:1,   traffic: 0.55, name: 'Diagonal Norte' },
+  { x1:.0, y1:.20, x2:1,  y2:.80, traffic: 0.35, name: 'Diagonal Sur' },
+];
+
+const INCIDENTS = [
+  { icon: '⚠️', type: 'warning', title: 'Obra en Bulevar Central', sub: 'Carril derecho bloqueado · 500m', color: 'rgba(255,225,53,0.15)', borderColor: 'rgba(255,225,53,0.3)' },
+  { icon: '🚧', type: 'danger',  title: 'Accidente Av. Principal', sub: 'Tráfico reducido · 1.2 km', color: 'rgba(255,107,26,0.15)', borderColor: 'rgba(255,107,26,0.3)' },
+  { icon: 'ℹ️', type: 'info',    title: 'Desfile Calle 5 Norte', sub: 'Desviación temporal hasta 18:00', color: 'rgba(0,229,255,0.1)', borderColor: 'rgba(0,229,255,0.25)' },
+];
+
+// ──────────────────────────────────────────────────────────────────────
+// BUS INIT — each bus starts on a random network edge
+// ──────────────────────────────────────────────────────────────────────
+function makeBus(route, idOverride) {
+  const fromNode = Math.floor(Math.random() * NODES.length);
+  const neighbors = ADJ[fromNode];
+  const toNode = neighbors[Math.floor(Math.random() * neighbors.length)];
+  const segDist = Math.hypot(
+    NODES[toNode].x - NODES[fromNode].x,
+    NODES[toNode].y - NODES[fromNode].y
+  );
+  // physSpeed: normalized canvas-units per frame at ~60fps
+  // Targeting ~8-18s per medium segment (length≈0.28)
+  const physSpeed = 0.00055 + Math.random() * 0.00045;
+  return {
+    ...route,
+    id: idOverride ?? route.id,
+    fromNode,
+    toNode,
+    prevNode: -1,
+    progress: Math.random(),
+    segDist,
+    physSpeed,
+    // current pixel position (updated each frame)
+    x: lerp(NODES[fromNode].x, NODES[toNode].x, 0.5),
+    y: lerp(NODES[fromNode].y, NODES[toNode].y, 0.5),
+    // angle in radians (for bus rotation)
+    angle: Math.atan2(
+      (NODES[toNode].y - NODES[fromNode].y),
+      (NODES[toNode].x - NODES[fromNode].x)
+    ),
+    // displayed speed (km/h) — independent of pixel speed
+    speed: 28 + Math.random() * 38,
+    passengers: Math.floor(10 + Math.random() * 65),
+    capacity: 80,
+    pauseFrames: 0,          // brief pause at intersections
+    trail: [],               // [{x,y}] recent positions for trail effect
+  };
+}
+
+let buses = ROUTES.map(r => makeBus(r));
+// 9 extra buses on same routes
+for (let i = 0; i < 9; i++) {
+  buses.push(makeBus(ROUTES[i % ROUTES.length], 100 + i));
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// CANVAS MAP
+// ──────────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('map-canvas');
+const ctx = canvas.getContext('2d');
+let scale = 1;
+let animFrame;
+
+function resizeCanvas() {
+  const wrap = document.getElementById('map-wrap');
+  canvas.width  = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+
+function trafficColor(t) {
+  if (t < 0.4) return '#39ff6e';
+  if (t < 0.65) return '#ffe135';
+  return '#ff6b1a';
+}
+
+// ── rounded rect helper ──
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawMap() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Background gradient
+  const bg = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.8);
+  bg.addColorStop(0, '#081428');
+  bg.addColorStop(1, '#050a12');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // ── Streets ──
+  STREETS.forEach(s => {
+    const x1 = s.x1 * W, y1 = s.y1 * H;
+    const x2 = s.x2 * W, y2 = s.y2 * H;
+    const col = trafficColor(s.traffic);
+
+    // glow halo
+    ctx.shadowColor = col; ctx.shadowBlur = 7;
+    ctx.strokeStyle = col + '45'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+    // road surface
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = col + 'aa'; ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+    // center dashes
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    ctx.lineWidth = 1; ctx.setLineDash([8, 14]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // ── Bus trails ──
+  buses.forEach(b => {
+    if (b.trail.length < 2) return;
+    ctx.save();
+    for (let i = 1; i < b.trail.length; i++) {
+      const alpha = (i / b.trail.length) * 0.35;
+      ctx.strokeStyle = b.color + Math.round(alpha * 255).toString(16).padStart(2,'0');
+      ctx.lineWidth = 2.5 * (i / b.trail.length);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(b.trail[i-1].x * W, b.trail[i-1].y * H);
+      ctx.lineTo(b.trail[i].x * W, b.trail[i].y * H);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  // ── Stops ──
+  STOPS.forEach((s, i) => {
+    const x = s.x * W, y = s.y * H;
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.003 + i);
+
+    // pulse halo
+    ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 12 * pulse;
+    ctx.fillStyle = `rgba(0,229,255,${0.04 + 0.04 * pulse})`;
+    ctx.beginPath(); ctx.arc(x, y, 14 + 4 * pulse, 0, Math.PI * 2); ctx.fill();
+
+    // outer ring
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.45 + 0.35 * pulse;
+    ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // core dot
+    ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 8;
+    ctx.fillStyle = '#00e5ff';
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // label background
+    ctx.font = '10px "Exo 2"';
+    const lw = ctx.measureText(s.name).width;
+    ctx.fillStyle = 'rgba(5,10,18,0.82)';
+    ctx.fillRect(x + 12, y - 9, lw + 8, 16);
+    ctx.fillStyle = '#cde4f5';
+    ctx.fillText(s.name, x + 16, y + 2);
+  });
+
+  // ── Buses ──
+  buses.forEach(b => {
+    const x = b.x * W, y = b.y * H;
+    const col = b.color;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(b.angle);
+
+    // outer glow
+    ctx.shadowColor = col; ctx.shadowBlur = 16;
+    ctx.fillStyle = col + '28';
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // bus body (rotated with travel direction)
+    ctx.shadowColor = col; ctx.shadowBlur = 7;
+    ctx.fillStyle = col;
+    roundRect(ctx, -9, -5, 18, 10, 3);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // front window / direction indicator
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.fillRect(7, -3, 2.5, 6);
+
+    // side windows
+    ctx.fillStyle = 'rgba(5,10,18,0.72)';
+    ctx.fillRect(-6, -3, 4, 6);
+    ctx.fillRect(-0.5, -3, 4, 6);
+
+    ctx.restore();
+
+    // route number always horizontal
+    ctx.fillStyle = col;
+    ctx.font = 'bold 8px "JetBrains Mono"';
+    ctx.textAlign = 'center';
+    ctx.fillText(b.num, x, y + 19);
+    ctx.textAlign = 'left';
+  });
+
+  // ── User location ──
+  const ux = 0.45 * W, uy = 0.45 * H;
+  const p2 = 0.5 + 0.5 * Math.sin(Date.now() * 0.002);
+
+  ctx.fillStyle = `rgba(255,255,255,${0.07 + 0.05 * p2})`;
+  ctx.beginPath(); ctx.arc(ux, uy, 22 + 6 * p2, 0, Math.PI * 2); ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(ux, uy, 14, 0, Math.PI * 2); ctx.stroke();
+
+  ctx.shadowColor = '#fff'; ctx.shadowBlur = 10;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(ux, uy, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = 'rgba(5,10,18,0.78)';
+  ctx.fillRect(ux + 16, uy - 8, 56, 16);
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.font = '10px "Exo 2"';
+  ctx.fillText('Tú estás aquí', ux + 19, uy + 3);
+}
+
+// ── Bus movement along road network ──
+const TRAIL_MAX = 18;    // trail history length
+const TRAIL_INTERVAL = 3; // record position every N frames
+let frameCount = 0;
+
+function updateBuses() {
+  frameCount++;
+  buses.forEach(b => {
+    // ── Pause at intersections ──
+    if (b.pauseFrames > 0) { b.pauseFrames--; return; }
+
+    // Advance along current edge
+    // Scale physSpeed by displayed speed so faster buses look faster
+    const speedFactor = b.speed / 45; // 45 km/h is "normal"
+    b.progress += (b.physSpeed / b.segDist) * speedFactor * scale;
+
+    // Record trail (every few frames to avoid noise)
+    if (frameCount % TRAIL_INTERVAL === 0) {
+      b.trail.push({ x: b.x, y: b.y });
+      if (b.trail.length > TRAIL_MAX) b.trail.shift();
+    }
+
+    if (b.progress >= 1) {
+      // Arrive at toNode
+      b.progress = 0;
+      b.prevNode = b.fromNode;
+      b.fromNode = b.toNode;
+
+      // Pick next edge — avoid going straight back (unless dead end)
+      const options = ADJ[b.fromNode].filter(n => n !== b.prevNode);
+      b.toNode = options.length > 0
+        ? options[Math.floor(Math.random() * options.length)]
+        : b.prevNode;  // dead end: reverse
+
+      b.segDist = Math.hypot(
+        NODES[b.toNode].x - NODES[b.fromNode].x,
+        NODES[b.toNode].y - NODES[b.fromNode].y
+      );
+
+      // Smooth angle target
+      b.angle = Math.atan2(
+        NODES[b.toNode].y - NODES[b.fromNode].y,
+        NODES[b.toNode].x - NODES[b.fromNode].x
+      );
+
+      // Brief stop at busy intersections (≥3 connections = crossing)
+      if (ADJ[b.fromNode].length >= 3) {
+        b.pauseFrames = Math.floor(15 + Math.random() * 35); // ~0.25–0.85s
+      }
+
+      // Fluctuate displayed speed + passenger count
+      b.speed  = Math.max(12, Math.min(68, b.speed  + (Math.random() - 0.5) * 10));
+      b.passengers = Math.max(0, Math.min(b.capacity, b.passengers + Math.round((Math.random() - 0.48) * 4)));
+    }
+
+    // Update position by interpolating along current edge
+    b.x = lerp(NODES[b.fromNode].x, NODES[b.toNode].x, b.progress);
+    b.y = lerp(NODES[b.fromNode].y, NODES[b.toNode].y, b.progress);
+  });
+}
+
+function loop() {
+  updateBuses();
+  drawMap();
+  animFrame = requestAnimationFrame(loop);
+}
+
+// ── Canvas hover tooltip ──
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / canvas.width;
+  const my = (e.clientY - rect.top)  / canvas.height;
+  const tip = document.getElementById('tooltip');
+
+  const hit = buses.find(b => Math.hypot(b.x - mx, b.y - my) < 0.025);
+  if (hit) {
+    const ux = 0.45, uy = 0.45;
+    const distKm = (Math.hypot(hit.x - ux, hit.y - uy) * 8).toFixed(2);
+    const etaMin = Math.max(1, Math.round(distKm / (hit.speed / 60)));
+    document.getElementById('tt-title').textContent = `🚌 Bus ${hit.num}`;
+    document.getElementById('tt-ruta').textContent = hit.dest;
+    document.getElementById('tt-vel').textContent = `${Math.round(hit.speed)} km/h`;
+    document.getElementById('tt-dist').textContent = `${distKm} km`;
+    document.getElementById('tt-eta').textContent = `${etaMin} min`;
+    document.getElementById('tt-pass').textContent = `${hit.passengers} / ${hit.capacity}`;
+    tip.style.display = 'block';
+    const px = e.clientX - canvas.getBoundingClientRect().left + 16;
+    const py = e.clientY - canvas.getBoundingClientRect().top - 10;
+    tip.style.left = Math.min(px, canvas.width - 210) + 'px';
+    tip.style.top  = Math.min(py, canvas.height - 160) + 'px';
+  } else {
+    tip.style.display = 'none';
+  }
+});
+canvas.addEventListener('mouseleave', () => {
+  document.getElementById('tooltip').style.display = 'none';
+});
+
+// touch support
+canvas.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  const rect = canvas.getBoundingClientRect();
+  const mx = (t.clientX - rect.left) / canvas.width;
+  const my = (t.clientY - rect.top)  / canvas.height;
+  const hit = buses.find(b => Math.hypot(b.x - mx, b.y - my) < 0.05);
+  if (hit) showToast(`Bus ${hit.num} — ${Math.round(hit.speed)} km/h · ETA: ${Math.max(1, Math.round(Math.hypot(hit.x-0.45,hit.y-0.45)*8/(hit.speed/60)))} min`);
+});
+
+// ──────────────────────────────────────────────────────────────────────
+// SIDEBAR: BUSES LIST
+// ──────────────────────────────────────────────────────────────────────
+function renderBuses() {
+  const list = document.getElementById('buses-list');
+  const ux = 0.45, uy = 0.45;
+  const near = buses
+    .map(b => ({ ...b, dist: Math.hypot(b.x - ux, b.y - uy) * 8 }))
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, 7);
+
+  list.innerHTML = near.map(b => {
+    const eta = Math.max(1, Math.round(b.dist / (b.speed / 60)));
+    const occ = Math.round(b.passengers / b.capacity * 100);
+    const occColor = occ > 80 ? 'var(--neon-orange)' : occ > 50 ? 'var(--neon-yellow)' : 'var(--neon-green)';
+    const etaBadge = eta <= 3 ? 'badge-green' : eta <= 7 ? 'badge-yellow' : 'badge-orange';
+    return `
+      <div class="bus-item" style="--accent:${b.color}; animation-delay:${Math.random()*0.2}s;">
+        <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:${b.color};border-radius:3px 0 0 3px;box-shadow:0 0 8px ${b.color}80;"></div>
+        <div class="bus-item-header">
+          <div>
+            <div class="bus-num" style="color:${b.color};text-shadow:0 0 10px ${b.color}70;">Línea ${b.num}</div>
+            <div class="bus-dest">${b.dest}</div>
+          </div>
+          <div class="card-badge ${etaBadge}">${eta} min</div>
+        </div>
+        <div class="bus-metrics">
+          <div class="bus-metric">
+            <span class="bm-val" style="color:${b.color}">${Math.round(b.speed)}</span>
+            <span class="bm-lbl">km/h</span>
+          </div>
+          <div class="bus-metric">
+            <span class="bm-val">${b.dist.toFixed(1)}</span>
+            <span class="bm-lbl">km dist</span>
+          </div>
+          <div class="bus-metric">
+            <span class="bm-val" style="color:${occColor}">${occ}%</span>
+            <span class="bm-lbl">ocupado</span>
+          </div>
+        </div>
+        <div class="prog-bar" style="margin-top:8px;">
+          <div class="prog-fill" style="width:${occ}%;background:${occColor};"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// SIDEBAR: STOPS LIST
+// ──────────────────────────────────────────────────────────────────────
+function renderStops() {
+  const list = document.getElementById('stops-list');
+  list.innerHTML = STOPS.map((s, i) => {
+    const pills = s.routes.map(r => {
+      const route = ROUTES.find(x => x.num === r);
+      const col = route ? route.color : '#fff';
+      return `<span class="route-pill" style="background:${col}22;color:${col};border:1px solid ${col}55;">${r}</span>`;
+    }).join('');
+    return `
+      <div class="stop-item" style="animation-delay:${i*0.05}s;">
+        <div class="stop-header">
+          <div class="stop-icon">🚏</div>
+          <div>
+            <div class="stop-name">${s.name}</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:1px;">${s.routes.length} líneas disponibles</div>
+          </div>
+          <div class="stop-dist">${s.dist.toFixed(2)} km</div>
+        </div>
+        <div class="stop-routes">${pills}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// SIDEBAR: TRAFFIC
+// ──────────────────────────────────────────────────────────────────────
+function renderTraffic() {
+  // bars
+  const tbars = document.getElementById('traffic-bars');
+  tbars.innerHTML = STREETS.map(s => {
+    const pct = Math.round(s.traffic * 100);
+    const col = trafficColor(s.traffic);
+    return `
+      <div class="t-row">
+        <div class="t-name">${s.name}</div>
+        <div class="t-bar-bg">
+          <div class="t-bar-fill" style="width:${pct}%;background:${col};box-shadow:0 0 6px ${col}80;"></div>
+        </div>
+        <div class="t-pct" style="color:${col}">${pct}%</div>
+      </div>
+    `;
+  }).join('');
+
+  // gauges
+  const gDiv = document.getElementById('gauges');
+  const gData = [
+    { val: '38', unit: 'km/h', lbl: 'Vel. media', col: 'var(--neon-yellow)' },
+    { val: '52%', unit: '',    lbl: 'Congestión', col: 'var(--neon-orange)' },
+    { val: '4.2', unit: 'min', lbl: 'Demora media', col: 'var(--neon-pink)' },
+    { val: '143', unit: 'veh', lbl: 'Vehículos/h', col: 'var(--neon-cyan)' },
+  ];
+  gDiv.innerHTML = gData.map(g => `
+    <div class="gauge card">
+      <div class="gauge-val" style="color:${g.col}">${g.val}<span class="gauge-unit"> ${g.unit}</span></div>
+      <div class="gauge-lbl">${g.lbl}</div>
+    </div>
+  `).join('');
+
+  // incidents
+  const inc = document.getElementById('incidents-list');
+  inc.innerHTML = INCIDENTS.map(i => `
+    <div class="incident" style="background:${i.color};border-color:${i.borderColor};">
+      <div class="incident-icon" style="background:${i.color};">${i.icon}</div>
+      <div class="incident-body">
+        <div class="incident-title">${i.title}</div>
+        <div class="incident-sub">${i.sub}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// SPARKLINE
+// ──────────────────────────────────────────────────────────────────────
+function drawSpark() {
+  const sc = document.getElementById('spark');
+  if (!sc) return;
+  sc.width = sc.clientWidth || 280;
+  sc.height = 36;
+  const sctx = sc.getContext('2d');
+  const pts = Array.from({ length: 24 }, (_, i) => {
+    const base = 35 + 15 * Math.sin(i * 0.4) + Math.random() * 10;
+    return base;
+  });
+  const max = Math.max(...pts), min = Math.min(...pts);
+  const W = sc.width, H = sc.height;
+  const pad = 4;
+
+  sctx.clearRect(0, 0, W, H);
+
+  // gradient fill
+  const grad = sctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(0,229,255,0.3)');
+  grad.addColorStop(1, 'rgba(0,229,255,0)');
+
+  sctx.beginPath();
+  pts.forEach((p, i) => {
+    const x = pad + i * (W - pad * 2) / (pts.length - 1);
+    const y = H - pad - (p - min) / (max - min) * (H - pad * 2);
+    i === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
+  });
+  sctx.lineTo(W - pad, H);
+  sctx.lineTo(pad, H);
+  sctx.closePath();
+  sctx.fillStyle = grad;
+  sctx.fill();
+
+  // line
+  sctx.beginPath();
+  pts.forEach((p, i) => {
+    const x = pad + i * (W - pad * 2) / (pts.length - 1);
+    const y = H - pad - (p - min) / (max - min) * (H - pad * 2);
+    i === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
+  });
+  sctx.shadowColor = '#00e5ff';
+  sctx.shadowBlur = 5;
+  sctx.strokeStyle = '#00e5ff';
+  sctx.lineWidth = 2;
+  sctx.stroke();
+  sctx.shadowBlur = 0;
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// TABS
+// ──────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'trafico') setTimeout(drawSpark, 50);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────
+// CLOCK
+// ──────────────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('es-ES');
+  document.getElementById('last-upd').textContent = now.toLocaleTimeString('es-ES');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ──────────────────────────────────────────────────────────────────────
+// DYNAMIC UPDATES
+// ──────────────────────────────────────────────────────────────────────
+let passengerCount = 12480;
+function updateSidebarData() {
+  renderBuses();
+  passengerCount += Math.floor(Math.random() * 8);
+  document.getElementById('passenger-count').textContent = passengerCount.toLocaleString('es-ES');
+
+  // update traffic slightly
+  STREETS.forEach(s => {
+    s.traffic = Math.max(0.1, Math.min(0.95, s.traffic + (Math.random() - 0.5) * 0.03));
+  });
+
+  // header stats
+  const ux = 0.45, uy = 0.45;
+  const closest = buses
+    .map(b => ({ dist: Math.hypot(b.x - ux, b.y - uy) * 8, speed: b.speed }))
+    .sort((a, b) => a.dist - b.dist)[0];
+  const eta = Math.max(1, Math.round(closest.dist / (closest.speed / 60)));
+  document.getElementById('h-avg').textContent = eta + ' min';
+  const avgTraffic = STREETS.reduce((a, s) => a + s.traffic, 0) / STREETS.length;
+  const tEl = document.getElementById('h-traffic');
+  if (avgTraffic < 0.4) { tEl.textContent = 'Bajo'; tEl.style.color = 'var(--neon-green)'; }
+  else if (avgTraffic < 0.65) { tEl.textContent = 'Mod.'; tEl.style.color = 'var(--neon-yellow)'; }
+  else { tEl.textContent = 'Alto'; tEl.style.color = 'var(--neon-orange)'; }
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// TOAST
+// ──────────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+let toastTimer;
+function randomToast() {
+  const msgs = [
+    '🚌 Bus 42 llega en 2 min a Plaza Mayor',
+    '⚠️ Tráfico alto en Bulevar Central',
+    '🚏 Bus 7A pasando por Campus Sur',
+    '✅ Desvío en Calle 5 levantado',
+    '🚌 Bus X3 con retraso de 3 min',
+    '📍 Nueva parada habilitada en Av. Libertad',
+  ];
+  showToast(msgs[Math.floor(Math.random() * msgs.length)]);
+  toastTimer = setTimeout(randomToast, 8000 + Math.random() * 10000);
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// ZOOM
+// ──────────────────────────────────────────────────────────────────────
+document.getElementById('zoom-in').addEventListener('click', () => {
+  scale = Math.min(2, scale + 0.1);
+  showToast('🔍 Zoom: ' + Math.round(scale * 100) + '%');
+});
+document.getElementById('zoom-out').addEventListener('click', () => {
+  scale = Math.max(0.5, scale - 0.1);
+  showToast('🔍 Zoom: ' + Math.round(scale * 100) + '%');
+});
+
+// ──────────────────────────────────────────────────────────────────────
+// SEARCH
+// ──────────────────────────────────────────────────────────────────────
+document.getElementById('search-input').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  if (!q) return;
+  const match = STOPS.find(s => s.name.toLowerCase().includes(q));
+  if (match) showToast('📍 Mostrando: ' + match.name);
+});
+
+// ──────────────────────────────────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  resizeCanvas();
+});
+
+resizeCanvas();
+renderBuses();
+renderStops();
+renderTraffic();
+loop();
+
+setInterval(updateSidebarData, 3000);
+setTimeout(randomToast, 4000);
+</script>
+</body>
+</html>
