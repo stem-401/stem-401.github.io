@@ -5,1561 +5,1775 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BusVivo — Rastreo en Tiempo Real</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
 <style>
-  :root {
-    --bg-deep:     #050a12;
-    --bg-panel:    #0b1423;
-    --bg-card:     #0f1e35;
-    --bg-card2:    #132240;
-    --neon-cyan:   #00e5ff;
-    --neon-green:  #39ff6e;
-    --neon-orange: #ff6b1a;
-    --neon-yellow: #ffe135;
-    --neon-pink:   #ff3fa4;
-    --text-main:   #cde4f5;
-    --text-dim:    #5d7fa0;
-    --text-label:  #2a4a6e;
-    --border:      rgba(0,229,255,0.12);
-    --border-glow: rgba(0,229,255,0.35);
-    --grid-color:  rgba(0,100,180,0.07);
-    --shadow-cyan: 0 0 20px rgba(0,229,255,0.25);
-    --shadow-green: 0 0 16px rgba(57,255,110,0.3);
-    --r: 10px;
-  }
+/* ══════════════════════════════════════════════════════════
+   RESET & BASE
+══════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  /* Map palette — inspired by Google Maps dark */
+  --map-bg:      #1d2738;
+  --road-minor:  #253447;
+  --road-major:  #2e4260;
+  --road-hwy:    #35506f;
 
-  html, body {
-    height: 100%;
-    background: var(--bg-deep);
-    color: var(--text-main);
-    font-family: 'Exo 2', sans-serif;
-    overflow: hidden;
-  }
+  /* UI palette */
+  --ui-bg:       #111827;
+  --ui-surface:  #1a2438;
+  --card:        #1f2e44;
+  --card-hover:  #263756;
+  --border:      rgba(255,255,255,0.07);
+  --border-md:   rgba(255,255,255,0.12);
 
-  /* ── LAYOUT ── */
+  /* Text */
+  --text:        #e2eaf5;
+  --text-muted:  #7a93b0;
+  --text-dim:    #3f5470;
+
+  /* Accents — Google brand */
+  --blue:        #4285f4;
+  --green:       #0f9d58;
+  --orange:      #f4511e;
+  --red:         #db4437;
+  --purple:      #7c3aed;
+  --yellow:      #f9ab00;
+
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.35);
+  --shadow-md: 0 6px 24px rgba(0,0,0,0.5);
+  --r:         8px;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--ui-bg);
+  color: var(--text);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ══════════════════════════════════════════════════════════
+   LAYOUT
+══════════════════════════════════════════════════════════ */
+#app {
+  display: grid;
+  grid-template-rows: 54px 1fr;
+  grid-template-columns: 1fr 360px;
+  grid-template-areas: "hd hd" "map sb";
+  height: 100vh;
+  width: 100vw;
+}
+
+/* ══════════════════════════════════════════════════════════
+   HEADER
+══════════════════════════════════════════════════════════ */
+header {
+  grid-area: hd;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  background: #0e1624;
+  border-bottom: 1px solid var(--border);
+  z-index: 100;
+  gap: 14px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.brand-mark {
+  width: 32px; height: 32px;
+  background: var(--blue);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(66,133,244,0.2);
+}
+.brand-text { line-height: 1.2; }
+.brand-name { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.brand-sub  { font-size: 10px; color: var(--text-muted); font-weight: 400; }
+
+.header-center {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.h-stat {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  background: var(--ui-surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.h-stat strong { color: var(--text); font-weight: 600; }
+.live-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse-live 2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+@keyframes pulse-live {
+  0%,100% { opacity:1; transform:scale(1); }
+  50%      { opacity:0.4; transform:scale(0.7); }
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.h-clock {
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+
+/* ══════════════════════════════════════════════════════════
+   MAP
+══════════════════════════════════════════════════════════ */
+#map-wrap {
+  grid-area: map;
+  position: relative;
+  overflow: hidden;
+  background: var(--map-bg);
+  cursor: grab;
+  user-select: none;
+}
+#map-wrap.dragging { cursor: grabbing; }
+
+#map-canvas { display: block; width: 100%; height: 100%; }
+
+/* Search */
+.map-search {
+  position: absolute;
+  top: 14px; left: 14px;
+  z-index: 20;
+}
+.search-field {
+  width: 240px;
+  padding: 9px 16px 9px 38px;
+  background: #0e1624;
+  border: 1px solid var(--border-md);
+  border-radius: 24px;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+  box-shadow: var(--shadow-sm);
+}
+.search-field:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(66,133,244,0.15);
+}
+.search-field::placeholder { color: var(--text-dim); }
+.search-icon {
+  position: absolute;
+  left: 12px; top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+/* Zoom controls */
+.zoom-wrap {
+  position: absolute;
+  right: 14px; bottom: 50px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sm);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.z-btn {
+  width: 36px; height: 36px;
+  background: #0e1624;
+  border: 1px solid var(--border-md);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 300;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .15s;
+  line-height: 1;
+}
+.z-btn + .z-btn { border-top: none; }
+.z-btn:hover { background: var(--card); }
+.z-btn.center-btn { font-size: 13px; font-weight: 600; color: var(--blue); margin-top: 6px; border-radius: 8px; border: 1px solid var(--border-md); }
+
+/* Zoom level badge */
+.zoom-level {
+  position: absolute;
+  right: 14px; bottom: 12px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+  background: rgba(14,22,36,0.8);
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+
+/* Legend */
+.map-legend {
+  position: absolute;
+  left: 14px; bottom: 14px;
+  background: rgba(14,22,36,0.9);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 10px 14px;
+  font-size: 11px;
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.leg-row { display: flex; align-items: center; gap: 7px; color: var(--text-muted); }
+.leg-dot  { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.leg-line { width: 20px; height: 4px; border-radius: 2px; flex-shrink: 0; }
+
+/* Tooltip */
+#tip {
+  position: absolute;
+  pointer-events: none;
+  background: #0e1624;
+  border: 1px solid var(--border-md);
+  border-radius: 12px;
+  padding: 14px 16px;
+  min-width: 200px;
+  display: none;
+  z-index: 50;
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+}
+.tip-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.tip-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 6px;
+  color: #fff;
+  flex-shrink: 0;
+}
+.tip-name { font-weight: 600; font-size: 13px; }
+.tip-sub  { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+.tip-rows { display: flex; flex-direction: column; gap: 4px; }
+.tip-row  { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 11px; }
+.tip-val  { color: var(--text); font-weight: 500; }
+
+/* ══════════════════════════════════════════════════════════
+   SIDEBAR
+══════════════════════════════════════════════════════════ */
+#sidebar {
+  grid-area: sb;
+  background: var(--ui-bg);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  padding: 0 6px;
+}
+.tab-btn {
+  flex: 1;
+  padding: 13px 4px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color .2s, border-color .2s;
+  white-space: nowrap;
+}
+.tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+.tab-btn:hover:not(.active) { color: var(--text); }
+
+.tab-panel { display: none; flex: 1; overflow-y: auto; }
+.tab-panel.active { display: flex; flex-direction: column; }
+.tab-panel::-webkit-scrollbar { width: 4px; }
+.tab-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.p-inner { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sec-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+  padding: 4px 0 2px;
+  margin-top: 2px;
+}
+
+/* Cards */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 14px;
+  transition: background .15s, border-color .15s;
+}
+.card:hover { background: var(--card-hover); border-color: var(--border-md); }
+
+.card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.card-title {
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.card-row:last-child { border-bottom: none; }
+.cr-label { color: var(--text-muted); }
+.cr-val { font-weight: 600; }
+
+/* Status badges */
+.badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.bg-green  { background: rgba(15,157,88,0.15); color: var(--green); }
+.bg-blue   { background: rgba(66,133,244,0.15); color: var(--blue); }
+.bg-orange { background: rgba(244,81,30,0.15); color: var(--orange); }
+.bg-red    { background: rgba(219,68,55,0.15); color: var(--red); }
+.bg-yellow { background: rgba(249,171,0,0.15); color: var(--yellow); }
+
+/* Progress bar */
+.prog-bg { width:100%; height:4px; background:rgba(255,255,255,0.07); border-radius:4px; overflow:hidden; }
+.prog-fill { height:100%; border-radius:4px; transition: width 1.2s ease; }
+
+/* Bus cards */
+.bus-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 12px 13px;
+  cursor: pointer;
+  transition: all .15s;
+  position: relative;
+  overflow: hidden;
+}
+.bus-card:hover {
+  background: var(--card-hover);
+  border-color: var(--border-md);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+.bc-stripe {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+}
+.bc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 10px;
+  margin-bottom: 10px;
+}
+.bc-left { display: flex; align-items: center; gap: 8px; }
+.bc-num {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #fff;
+  letter-spacing: 0.03em;
+}
+.bc-info {}
+.bc-dest { font-size: 12px; font-weight: 500; }
+.bc-sub  { font-size: 10.5px; color: var(--text-muted); margin-top: 1px; }
+.bc-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  padding-left: 10px;
+}
+.bc-m {
+  background: rgba(255,255,255,0.04);
+  border-radius: 6px;
+  padding: 6px 8px;
+  text-align: center;
+}
+.bc-mv { font-size: 14px; font-weight: 700; display: block; font-variant-numeric: tabular-nums; }
+.bc-ml { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 1px; }
+
+/* Stop cards */
+.stop-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 12px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.stop-card:hover { background: var(--card-hover); border-color: var(--border-md); }
+.stop-hd { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.stop-icon {
+  width: 30px; height: 30px;
+  background: rgba(66,133,244,0.15);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.stop-info { flex: 1; }
+.stop-name { font-size: 13px; font-weight: 600; }
+.stop-sub  { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+.stop-dist { font-size: 12px; font-weight: 600; color: var(--blue); white-space: nowrap; }
+.route-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 12px; color: #fff; }
+
+/* Traffic bars */
+.t-row { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-bottom: 6px; }
+.t-label { color: var(--text-muted); width: 110px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-bg { flex: 1; height: 6px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+.t-fill { height: 100%; border-radius: 4px; transition: width 1.5s ease; }
+.t-pct { font-size: 11px; font-weight: 600; width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Gauges grid */
+.gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gauge {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 12px;
+  text-align: center;
+}
+.gauge-val { font-size: 22px; font-weight: 700; line-height: 1; }
+.gauge-unit { font-size: 10px; color: var(--text-muted); font-weight: 400; }
+.gauge-lbl { font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em; margin-top: 4px; }
+
+/* Incidents */
+.incident {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12px;
+}
+.inc-icon { font-size: 17px; flex-shrink: 0; line-height: 1.4; }
+.inc-title { font-weight: 600; }
+.inc-sub { color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+
+/* Toast */
+#toast {
+  position: fixed;
+  bottom: 20px; left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: #0e1624;
+  border: 1px solid var(--border-md);
+  border-radius: 24px;
+  padding: 9px 20px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  z-index: 500;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+  transition: opacity .25s, transform .25s;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Animations */
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(6px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+.bus-card, .stop-card, .card, .incident { animation: fadeUp .22s ease both; }
+
+/* Mobile */
+@media (max-width: 768px) {
   #app {
-    display: grid;
-    grid-template-rows: 52px 1fr;
-    grid-template-columns: 1fr 340px;
-    grid-template-areas:
-      "header header"
-      "map    sidebar";
-    height: 100vh;
-    width: 100vw;
-  }
-
-  /* ── HEADER ── */
-  header {
-    grid-area: header;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 20px;
-    background: rgba(5,10,18,0.97);
-    border-bottom: 1px solid var(--border-glow);
-    z-index: 100;
-    gap: 12px;
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .brand-icon {
-    width: 32px; height: 32px;
-    background: var(--neon-cyan);
-    border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 18px;
-    box-shadow: var(--shadow-cyan);
-    flex-shrink: 0;
-  }
-  .brand-name {
-    font-size: 20px;
-    font-weight: 900;
-    letter-spacing: 0.04em;
-    color: var(--neon-cyan);
-    text-shadow: 0 0 14px rgba(0,229,255,0.5);
-  }
-  .brand-tagline {
-    font-size: 10px;
-    font-weight: 400;
-    color: var(--text-dim);
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    display: none;
-  }
-
-  .header-stats {
-    display: flex;
-    gap: 18px;
-    align-items: center;
-  }
-  .hstat {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .hstat-val {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--neon-cyan);
-  }
-  .hstat-lbl {
-    font-size: 9px;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.15em;
-  }
-
-  .header-live {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 12px;
-    border-radius: 20px;
-    background: rgba(57,255,110,0.1);
-    border: 1px solid rgba(57,255,110,0.3);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--neon-green);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-  .live-dot {
-    width: 7px; height: 7px;
-    background: var(--neon-green);
-    border-radius: 50%;
-    animation: pulse-dot 1s ease-in-out infinite;
-    box-shadow: var(--shadow-green);
-  }
-  @keyframes pulse-dot {
-    0%,100% { transform: scale(1); opacity: 1; }
-    50%      { transform: scale(1.4); opacity: 0.6; }
-  }
-
-  .header-time {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    color: var(--text-dim);
-    letter-spacing: 0.05em;
-  }
-
-  /* ── MAP ── */
-  #map-wrap {
-    grid-area: map;
-    position: relative;
-    overflow: hidden;
-    background: var(--bg-deep);
-  }
-
-  #map-canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  /* map overlays */
-  .map-badge {
-    position: absolute;
-    bottom: 14px;
-    left: 14px;
-    background: rgba(5,10,18,0.85);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-size: 11px;
-    color: var(--text-dim);
-    backdrop-filter: blur(6px);
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .map-badge-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
-  .zoom-controls {
-    position: absolute;
-    right: 14px;
-    bottom: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .zoom-btn {
-    width: 34px; height: 34px;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--neon-cyan);
-    font-size: 20px;
-    cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    transition: background .15s, box-shadow .15s;
-  }
-  .zoom-btn:hover {
-    background: var(--bg-card2);
-    box-shadow: var(--shadow-cyan);
-  }
-
-  /* tooltip */
-  #tooltip {
-    position: absolute;
-    pointer-events: none;
-    background: rgba(5,10,18,0.95);
-    border: 1px solid var(--neon-cyan);
-    border-radius: var(--r);
-    padding: 12px 16px;
-    min-width: 180px;
-    box-shadow: var(--shadow-cyan);
-    font-size: 12px;
-    display: none;
-    z-index: 50;
-    backdrop-filter: blur(8px);
-  }
-  #tooltip .tt-title {
-    font-weight: 700;
-    font-size: 13px;
-    color: var(--neon-cyan);
-    margin-bottom: 6px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  #tooltip .tt-row {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 3px;
-    color: var(--text-dim);
-  }
-  #tooltip .tt-val {
-    color: var(--text-main);
-    font-weight: 600;
-    font-family: 'JetBrains Mono', monospace;
-  }
-
-  /* ── SIDEBAR ── */
-  #sidebar {
-    grid-area: sidebar;
-    background: var(--bg-panel);
-    border-left: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .sidebar-tabs {
-    display: flex;
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-  }
-  .tab-btn {
-    flex: 1;
-    padding: 12px 4px;
-    background: none;
-    border: none;
-    color: var(--text-dim);
-    font-family: 'Exo 2', sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-    transition: color .2s, border-color .2s;
-  }
-  .tab-btn.active {
-    color: var(--neon-cyan);
-    border-bottom-color: var(--neon-cyan);
-  }
-
-  .tab-panel { display: none; flex: 1; overflow-y: auto; padding: 14px; flex-direction: column; gap: 10px; }
-  .tab-panel.active { display: flex; }
-
-  /* scrollbar */
-  .tab-panel::-webkit-scrollbar { width: 4px; }
-  .tab-panel::-webkit-scrollbar-track { background: transparent; }
-  .tab-panel::-webkit-scrollbar-thumb { background: var(--text-label); border-radius: 4px; }
-
-  /* ── CARDS ── */
-  .card {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-    padding: 14px;
-    transition: border-color .2s, box-shadow .2s;
-  }
-  .card:hover {
-    border-color: var(--border-glow);
-    box-shadow: var(--shadow-cyan);
-  }
-
-  .card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-  }
-  .card-title {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--text-main);
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .card-badge {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    padding: 2px 8px;
-    border-radius: 20px;
-    font-weight: 700;
-  }
-  .badge-green  { background: rgba(57,255,110,0.15); color: var(--neon-green); }
-  .badge-orange { background: rgba(255,107,26,0.15); color: var(--neon-orange); }
-  .badge-cyan   { background: rgba(0,229,255,0.12); color: var(--neon-cyan); }
-  .badge-yellow { background: rgba(255,225,53,0.12); color: var(--neon-yellow); }
-  .badge-pink   { background: rgba(255,63,164,0.12); color: var(--neon-pink); }
-
-  .card-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 5px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.04);
-    font-size: 12px;
-  }
-  .card-row:last-child { border-bottom: none; }
-  .cr-label { color: var(--text-dim); }
-  .cr-val {
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 700;
-    font-size: 12px;
-  }
-
-  /* progress bar */
-  .prog-bar {
-    width: 100%;
-    height: 5px;
-    background: rgba(255,255,255,0.07);
-    border-radius: 4px;
-    overflow: hidden;
-    margin-top: 8px;
-  }
-  .prog-fill {
-    height: 100%;
-    border-radius: 4px;
-    transition: width 1s ease;
-  }
-
-  /* bus route item */
-  .bus-item {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-    padding: 12px;
-    cursor: pointer;
-    transition: all .2s;
-    position: relative;
-    overflow: hidden;
-  }
-  .bus-item::before {
-    content: '';
-    position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 3px;
-    border-radius: 3px 0 0 3px;
-  }
-  .bus-item:hover {
-    border-color: var(--border-glow);
-    transform: translateX(2px);
-  }
-
-  .bus-item-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 8px;
-  }
-  .bus-num {
-    font-size: 18px;
-    font-weight: 900;
-    letter-spacing: 0.02em;
-  }
-  .bus-dest {
-    font-size: 11px;
-    color: var(--text-dim);
-    margin-top: 1px;
-  }
-
-  .bus-metrics {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 6px;
-    margin-top: 8px;
-  }
-  .bus-metric {
-    background: rgba(255,255,255,0.04);
-    border-radius: 6px;
-    padding: 6px 8px;
-    text-align: center;
-  }
-  .bm-val {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    font-weight: 700;
-    display: block;
-  }
-  .bm-lbl {
-    font-size: 9px;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    margin-top: 1px;
-  }
-
-  /* stop item */
-  .stop-item {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--r);
-    padding: 12px;
-    cursor: pointer;
-    transition: all .2s;
-  }
-  .stop-item:hover {
-    border-color: var(--border-glow);
-    box-shadow: var(--shadow-cyan);
-  }
-  .stop-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .stop-icon {
-    width: 26px; height: 26px;
-    background: rgba(0,229,255,0.15);
-    border: 1px solid var(--neon-cyan);
-    border-radius: 6px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 13px;
-    flex-shrink: 0;
-  }
-  .stop-name { font-size: 13px; font-weight: 700; }
-  .stop-dist {
-    margin-left: auto;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    color: var(--neon-cyan);
-    font-weight: 700;
-  }
-  .stop-routes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  .route-pill {
-    font-size: 10px;
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-family: 'JetBrains Mono', monospace;
-  }
-
-  /* traffic widget */
-  .traffic-bar-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-  .t-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 11px;
-  }
-  .t-name { color: var(--text-dim); width: 90px; flex-shrink: 0; }
-  .t-bar-bg {
-    flex: 1;
-    height: 8px;
-    background: rgba(255,255,255,0.06);
-    border-radius: 6px;
-    overflow: hidden;
-  }
-  .t-bar-fill {
-    height: 100%;
-    border-radius: 6px;
-    transition: width 1.5s ease;
-  }
-  .t-pct {
-    width: 32px;
-    text-align: right;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    font-weight: 700;
-  }
-
-  /* mini gauge */
-  .gauges {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .gauge {
-    background: var(--bg-card2);
-    border-radius: 8px;
-    padding: 12px 8px 8px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-  }
-  .gauge-val {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 22px;
-    font-weight: 700;
-    line-height: 1;
-  }
-  .gauge-unit { font-size: 10px; color: var(--text-dim); }
-  .gauge-lbl {
-    font-size: 9px;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    margin-top: 4px;
-  }
-
-  /* mini sparkline */
-  .spark-canvas { width: 100%; height: 36px; }
-
-  /* incident item */
-  .incident {
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    padding: 10px;
-    background: var(--bg-card);
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    font-size: 12px;
-  }
-  .incident-icon {
-    width: 28px; height: 28px;
-    border-radius: 6px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 14px;
-    flex-shrink: 0;
-  }
-  .incident-body {}
-  .incident-title { font-weight: 700; margin-bottom: 2px; }
-  .incident-sub { color: var(--text-dim); font-size: 11px; }
-
-  /* ── MOBILE BOTTOM SHEET ── */
-  #mobile-sheet {
-    display: none;
-  }
-
-  /* ── SECTION LABELS ── */
-  .section-label {
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.2em;
-    color: var(--text-label);
-    font-weight: 700;
-    padding: 6px 0 4px;
-  }
-
-  /* ── SEARCH BAR ── */
-  .search-wrap {
-    position: absolute;
-    top: 14px;
-    left: 14px;
-    z-index: 30;
-    display: flex;
-    gap: 8px;
-  }
-  .search-input {
-    background: rgba(5,10,18,0.9);
-    border: 1px solid var(--border-glow);
-    border-radius: 8px;
-    color: var(--text-main);
-    font-family: 'Exo 2', sans-serif;
-    font-size: 13px;
-    padding: 8px 14px;
-    outline: none;
-    width: 220px;
-    backdrop-filter: blur(8px);
-    transition: box-shadow .2s;
-  }
-  .search-input:focus { box-shadow: var(--shadow-cyan); }
-  .search-input::placeholder { color: var(--text-dim); }
-
-  /* ── MOBILE STYLES ── */
-  @media (max-width: 768px) {
-    #app {
-      grid-template-rows: 52px 1fr auto;
-      grid-template-columns: 1fr;
-      grid-template-areas:
-        "header"
-        "map"
-        "sidebar";
-    }
-
-    #sidebar {
-      grid-area: sidebar;
-      border-left: none;
-      border-top: 1px solid var(--border);
-      height: 42vh;
-    }
-
-    .header-stats { display: none; }
-    .brand-tagline { display: block; }
-
-    .search-input { width: 160px; font-size: 12px; }
-
-    html, body { overflow: hidden; }
-    #app { overflow: hidden; }
-    #map-wrap { overflow: hidden; }
-    #sidebar { overflow: hidden; }
-  }
-
-  @media (max-width: 480px) {
-    .header-live span:not(.live-dot) { display: none; }
-    .header-time { display: none; }
-    .brand-name { font-size: 17px; }
-  }
-
-  /* Animations */
-  @keyframes fadeInUp {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-  .card, .bus-item, .stop-item, .incident {
-    animation: fadeInUp .3s ease both;
-  }
-
-  /* grid background for map */
-  .map-grid-overlay {
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(var(--grid-color) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
-    background-size: 50px 50px;
-    pointer-events: none;
-    z-index: 1;
-  }
-
-  /* notification toast */
-  #toast {
-    position: fixed;
-    bottom: 70px;
-    left: 50%;
-    transform: translateX(-50%) translateY(30px);
-    background: var(--bg-card2);
-    border: 1px solid var(--neon-cyan);
-    border-radius: 20px;
-    padding: 8px 20px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--neon-cyan);
-    box-shadow: var(--shadow-cyan);
-    z-index: 200;
-    opacity: 0;
-    transition: opacity .3s, transform .3s;
-    pointer-events: none;
-    white-space: nowrap;
-  }
-  #toast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
+    grid-template-rows: 54px 1fr 42vh;
+    grid-template-columns: 1fr;
+    grid-template-areas: "hd" "map" "sb";
+  }
+  #sidebar { border-left: none; border-top: 1px solid var(--border); }
+  .header-center { display: none; }
+  .search-field { width: 175px; }
+}
+@media (max-width: 480px) {
+  .brand-sub, .h-clock { display: none; }
+}
 </style>
 </head>
 <body>
 <div id="app">
 
-  <!-- HEADER -->
-  <header>
-    <div class="brand">
-      <div class="brand-icon">🚌</div>
-      <div>
-        <div class="brand-name">BusVivo</div>
-        <div class="brand-tagline">Rastreo en tiempo real</div>
-      </div>
-    </div>
-
-    <div class="header-stats">
-      <div class="hstat">
-        <div class="hstat-val" id="h-buses">14</div>
-        <div class="hstat-lbl">Buses activos</div>
-      </div>
-      <div class="hstat">
-        <div class="hstat-val" id="h-stops">8</div>
-        <div class="hstat-lbl">Paradas cercanas</div>
-      </div>
-      <div class="hstat">
-        <div class="hstat-val" id="h-avg">3.2 min</div>
-        <div class="hstat-lbl">Próx. llegada</div>
-      </div>
-      <div class="hstat">
-        <div class="hstat-val" id="h-traffic" style="color:var(--neon-yellow)">Mod.</div>
-        <div class="hstat-lbl">Tráfico</div>
-      </div>
-    </div>
-
-    <div style="display:flex;gap:10px;align-items:center;">
-      <div class="header-live">
-        <div class="live-dot"></div>
-        <span>En vivo</span>
-      </div>
-      <div class="header-time" id="clock">--:--:--</div>
-    </div>
-  </header>
-
-  <!-- MAP -->
-  <div id="map-wrap">
-    <div class="map-grid-overlay"></div>
-    <canvas id="map-canvas"></canvas>
-
-    <div class="search-wrap">
-      <input class="search-input" type="text" placeholder="🔍 Buscar parada o ruta…" id="search-input">
-    </div>
-
-    <div class="map-badge">
-      <div class="map-badge-row">
-        <div class="dot" style="background:var(--neon-cyan);box-shadow:0 0 6px var(--neon-cyan)"></div>
-        <span>Parada de autobús</span>
-      </div>
-      <div class="map-badge-row">
-        <div class="dot" style="background:var(--neon-green);box-shadow:0 0 6px var(--neon-green)"></div>
-        <span>Bus en movimiento</span>
-      </div>
-      <div class="map-badge-row">
-        <div class="dot" style="background:var(--neon-orange);box-shadow:0 0 6px var(--neon-orange)"></div>
-        <span>Tráfico alto</span>
-      </div>
-      <div class="map-badge-row">
-        <div class="dot" style="background:rgba(255,255,255,0.25)"></div>
-        <span>Tu ubicación</span>
-      </div>
-    </div>
-
-    <div class="zoom-controls">
-      <button class="zoom-btn" id="zoom-in">+</button>
-      <button class="zoom-btn" id="zoom-out">−</button>
-    </div>
-
-    <div id="tooltip">
-      <div class="tt-title" id="tt-title">🚌 Bus 42</div>
-      <div class="tt-row"><span class="cr-label">Ruta</span><span class="tt-val" id="tt-ruta">—</span></div>
-      <div class="tt-row"><span class="cr-label">Velocidad</span><span class="tt-val" id="tt-vel">—</span></div>
-      <div class="tt-row"><span class="cr-label">Distancia</span><span class="tt-val" id="tt-dist">—</span></div>
-      <div class="tt-row"><span class="cr-label">Llegada en</span><span class="tt-val" id="tt-eta">—</span></div>
-      <div class="tt-row"><span class="cr-label">Pasajeros</span><span class="tt-val" id="tt-pass">—</span></div>
+<!-- HEADER -->
+<header>
+  <div class="brand">
+    <div class="brand-mark">🚌</div>
+    <div class="brand-text">
+      <div class="brand-name">BusVivo</div>
+      <div class="brand-sub">Rastreo en tiempo real</div>
     </div>
   </div>
 
-  <!-- SIDEBAR -->
-  <div id="sidebar">
-    <div class="sidebar-tabs">
-      <button class="tab-btn active" data-tab="buses">🚌 Buses</button>
-      <button class="tab-btn" data-tab="paradas">📍 Paradas</button>
-      <button class="tab-btn" data-tab="trafico">🚦 Tráfico</button>
-      <button class="tab-btn" data-tab="info">📊 Info</button>
-    </div>
+  <div class="header-center">
+    <div class="h-stat"><span class="live-dot"></span> En vivo</div>
+    <div class="h-stat">Buses: <strong id="h-buses">15</strong></div>
+    <div class="h-stat">Próxima llegada: <strong id="h-eta">—</strong></div>
+    <div class="h-stat">Tráfico: <strong id="h-traffic" style="color:var(--yellow)">Moderado</strong></div>
+  </div>
 
-    <!-- TAB: BUSES -->
-    <div class="tab-panel active" id="tab-buses">
-      <div class="section-label">Buses activos cerca de ti</div>
-      <div id="buses-list"></div>
-    </div>
+  <div class="header-right">
+    <div class="h-clock" id="clock">—</div>
+  </div>
+</header>
 
-    <!-- TAB: PARADAS -->
-    <div class="tab-panel" id="tab-paradas">
-      <div class="section-label">Paradas más cercanas</div>
-      <div id="stops-list"></div>
-    </div>
+<!-- MAP -->
+<div id="map-wrap">
+  <canvas id="map-canvas"></canvas>
 
-    <!-- TAB: TRÁFICO -->
-    <div class="tab-panel" id="tab-trafico">
-      <div class="section-label">Estado del tráfico</div>
+  <div class="map-search">
+    <span class="search-icon">🔍</span>
+    <input class="search-field" type="text" placeholder="Buscar parada o ruta…" id="search-input" autocomplete="off">
+  </div>
 
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">🚦 Congestión por vía</div>
-          <div class="card-badge badge-yellow">Moderado</div>
-        </div>
-        <div class="traffic-bar-wrap" id="traffic-bars"></div>
-      </div>
+  <div class="zoom-wrap">
+    <button class="z-btn" id="zoom-in">+</button>
+    <button class="z-btn" id="zoom-out">−</button>
+  </div>
+  <button class="z-btn center-btn" id="center-btn" style="position:absolute;right:14px;bottom:100px;">⊙</button>
+  <div class="zoom-level" id="zoom-level">100%</div>
 
-      <div class="section-label">Métricas generales</div>
-      <div class="gauges" id="gauges"></div>
+  <div class="map-legend">
+    <div class="leg-row"><div class="leg-dot" style="background:#fff;border:2px solid #4285f4"></div> Tu ubicación</div>
+    <div class="leg-row"><div class="leg-dot" style="background:#fff"></div> Parada</div>
+    <div class="leg-row"><div class="leg-line" style="background:var(--blue)"></div> Ruta activa</div>
+  </div>
 
-      <div class="section-label">Incidencias</div>
-      <div id="incidents-list"></div>
-
-      <div class="section-label">Velocidad promedio (últimas 2h)</div>
-      <div class="card" style="padding:10px;">
-        <canvas class="spark-canvas" id="spark"></canvas>
+  <div id="tip">
+    <div class="tip-hd">
+      <div class="tip-badge" id="tip-badge">42</div>
+      <div>
+        <div class="tip-name" id="tip-name">Línea 42</div>
+        <div class="tip-sub" id="tip-dest">—</div>
       </div>
     </div>
-
-    <!-- TAB: INFO -->
-    <div class="tab-panel" id="tab-info">
-      <div class="section-label">Resumen del sistema</div>
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">📋 Estado general</div>
-          <div class="card-badge badge-green">Operativo</div>
-        </div>
-        <div class="card-row"><span class="cr-label">Buses totales</span><span class="cr-val" style="color:var(--neon-cyan)">47</span></div>
-        <div class="card-row"><span class="cr-label">En ruta ahora</span><span class="cr-val" style="color:var(--neon-green)">38</span></div>
-        <div class="card-row"><span class="cr-label">En mantenimiento</span><span class="cr-val" style="color:var(--neon-orange)">9</span></div>
-        <div class="card-row"><span class="cr-label">Rutas activas</span><span class="cr-val">12 / 12</span></div>
-        <div class="card-row"><span class="cr-label">Paradas totales</span><span class="cr-val">143</span></div>
-        <div class="card-row"><span class="cr-label">Pasajeros hoy</span><span class="cr-val" id="passenger-count">12,480</span></div>
-      </div>
-
-      <div class="section-label">Satisfacción del servicio</div>
-      <div class="card">
-        <div class="card-header">
-          <div class="card-title">⭐ Valoración promedio</div>
-          <div class="card-badge badge-cyan">4.3 / 5</div>
-        </div>
-        <div style="margin-bottom:6px;font-size:11px;color:var(--text-dim);">Puntualidad</div>
-        <div class="prog-bar"><div class="prog-fill" style="width:78%;background:var(--neon-green);"></div></div>
-        <div style="margin:8px 0 6px;font-size:11px;color:var(--text-dim);">Limpieza</div>
-        <div class="prog-bar"><div class="prog-fill" style="width:85%;background:var(--neon-cyan);"></div></div>
-        <div style="margin:8px 0 6px;font-size:11px;color:var(--text-dim);">Comodidad</div>
-        <div class="prog-bar"><div class="prog-fill" style="width:70%;background:var(--neon-yellow);"></div></div>
-      </div>
-
-      <div class="section-label">Tiempo real del sistema</div>
-      <div class="card">
-        <div class="card-row"><span class="cr-label">Última actualización</span><span class="cr-val" id="last-upd">—</span></div>
-        <div class="card-row"><span class="cr-label">Latencia GPS</span><span class="cr-val" style="color:var(--neon-green)">42 ms</span></div>
-        <div class="card-row"><span class="cr-label">Precisión GPS</span><span class="cr-val">±4.2 m</span></div>
-        <div class="card-row"><span class="cr-label">Cobertura red</span><span class="cr-val" style="color:var(--neon-green)">98.7%</span></div>
-      </div>
+    <div class="tip-rows">
+      <div class="tip-row"><span>Velocidad</span><span class="tip-val" id="tip-speed">—</span></div>
+      <div class="tip-row"><span>Distancia</span><span class="tip-val" id="tip-dist">—</span></div>
+      <div class="tip-row"><span>ETA aprox.</span><span class="tip-val" id="tip-eta">—</span></div>
+      <div class="tip-row"><span>Pasajeros</span><span class="tip-val" id="tip-pass">—</span></div>
+      <div class="tip-row"><span>Estado</span><span class="tip-val" id="tip-status">—</span></div>
     </div>
   </div>
 </div>
 
-<div id="toast">🚌 Bus actualizado</div>
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="buses">🚌 Buses</button>
+    <button class="tab-btn" data-tab="paradas">📍 Paradas</button>
+    <button class="tab-btn" data-tab="trafico">🚦 Tráfico</button>
+    <button class="tab-btn" data-tab="info">📊 Info</button>
+  </div>
+
+  <div class="tab-panel active" id="tab-buses">
+    <div class="p-inner" id="buses-list"></div>
+  </div>
+
+  <div class="tab-panel" id="tab-paradas">
+    <div class="p-inner" id="stops-list"></div>
+  </div>
+
+  <div class="tab-panel" id="tab-trafico">
+    <div class="p-inner" id="traffic-panel"></div>
+  </div>
+
+  <div class="tab-panel" id="tab-info">
+    <div class="p-inner" id="info-panel"></div>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<div id="toast"></div>
 
 <script>
-// ──────────────────────────────────────────────────────────────────────
-// ROAD NETWORK — nodes (normalized 0-1) + adjacency graph
-// ──────────────────────────────────────────────────────────────────────
-// Nodes are the intersections and endpoints of the 6 streets:
-//   Av. Principal (y=0.38), Calle 5 (y=0.62), Bulevar Central (x=0.42),
-//   Ruta Costera (x=0.68), Diagonal Norte, Diagonal Sur
-const NODES = [
-  {x:0.42, y:0.03},  // 0  Bulevar Norte extremo
-  {x:0.42, y:0.38},  // 1  ★ Bulevar × Av.Principal × DiagNorte
-  {x:0.42, y:0.62},  // 2  ★ Bulevar × Calle5
-  {x:0.42, y:0.97},  // 3  Bulevar Sur extremo
-  {x:0.03, y:0.38},  // 4  Av.Principal Oeste extremo
-  {x:0.68, y:0.38},  // 5  ★ Av.Principal × Ruta Costera
-  {x:0.97, y:0.38},  // 6  Av.Principal Este extremo
-  {x:0.68, y:0.03},  // 7  Ruta Costera Norte extremo
-  {x:0.68, y:0.62},  // 8  ★ Ruta Costera × Calle5 × DiagSur
-  {x:0.68, y:0.97},  // 9  Ruta Costera Sur extremo
-  {x:0.03, y:0.62},  // 10 Calle5 Oeste extremo
-  {x:0.97, y:0.62},  // 11 Calle5 Este extremo
-  {x:0.20, y:0.03},  // 12 Diagonal Norte inicio
-  {x:0.57, y:0.62},  // 13 ★ Diagonal Norte × Calle5
-  {x:0.80, y:0.97},  // 14 Diagonal Norte fin
-  {x:0.03, y:0.22},  // 15 Diagonal Sur inicio
-  {x:0.30, y:0.38},  // 16 ★ Diagonal Sur × Av.Principal
-  {x:0.97, y:0.78},  // 17 Diagonal Sur fin
-];
+// ══════════════════════════════════════════════════════════════
+// WORLD & CAMERA
+// ══════════════════════════════════════════════════════════════
+const WORLD = { w: 2000, h: 1400 };
 
-const ADJ = Array.from({length: NODES.length}, () => []);
-function ae(a, b) { ADJ[a].push(b); ADJ[b].push(a); }
-// Bulevar Central
-ae(0,1); ae(1,2); ae(2,3);
-// Av. Principal  (includes diagonal-sur crossing at node 16)
-ae(4,16); ae(16,1); ae(1,5); ae(5,6);
-// Ruta Costera
-ae(7,5); ae(5,8); ae(8,9);
-// Calle 5 (includes diagonal-norte crossing at node 13)
-ae(10,2); ae(2,13); ae(13,8); ae(8,11);
-// Diagonal Norte  (12 → node1 ≈ intersection, node1 → 13 → 14)
-ae(12,1); ae(1,13); ae(13,14);
-// Diagonal Sur  (15 → 16 → 8 → 17)
-ae(15,16); ae(16,8); ae(8,17);
+// User location
+const USER = { x: 900, y: 780 };
 
-function lerp(a, b, t) { return a + (b - a) * t; }
+// Camera: x,y = world coords at canvas center; zoom = canvas_px / world_unit
+let cam = { x: 960, y: 720, zoom: 0.37 };
+const ZOOM_MIN = 0.14, ZOOM_MAX = 3.0;
 
-// ──────────────────────────────────────────────────────────────────────
-// DATA SIMULATION
-// ──────────────────────────────────────────────────────────────────────
-const ROUTES = [
-  { id: 1, num: '42', dest: 'Centro — Aeropuerto', color: '#00e5ff', stops: ['Plaza Mayor','Torre Norte','Av. Libertad','Terminal Aérea'] },
-  { id: 2, num: '7A', dest: 'Universidad — Puerto', color: '#39ff6e', stops: ['Campus Sur','Mercado','Muelle Grande','Puerto Viejo'] },
-  { id: 3, num: '15', dest: 'Parque — Hospital', color: '#ff6b1a', stops: ['Parque Central','Clínica 1','Hospital Norte','Emergencias'] },
-  { id: 4, num: 'X3', dest: 'Exprés Periférico', color: '#ffe135', stops: ['Terminal A','Intersección','Periférico Norte'] },
-  { id: 5, num: '22', dest: 'Zona Industrial — Playa', color: '#ff3fa4', stops: ['Fábrica','Playa Sur','Boulevard'] },
-];
+const canvas = document.getElementById('map-canvas');
+const ctx = canvas.getContext('2d');
 
-const STOPS = [
-  { name: 'Plaza Mayor',    dist: 0.15, routes: ['42','7A'], x: 0.42, y: 0.38 },
-  { name: 'Torre Norte',    dist: 0.28, routes: ['42','22'], x: 0.55, y: 0.25 },
-  { name: 'Campus Sur',     dist: 0.41, routes: ['7A','15'], x: 0.30, y: 0.58 },
-  { name: 'Parque Central', dist: 0.55, routes: ['15','X3'], x: 0.65, y: 0.50 },
-  { name: 'Mercado',        dist: 0.68, routes: ['7A','42'], x: 0.75, y: 0.65 },
-  { name: 'Clínica 1',      dist: 0.72, routes: ['15'],      x: 0.20, y: 0.42 },
-  { name: 'Terminal A',     dist: 0.85, routes: ['X3','22'], x: 0.48, y: 0.72 },
-  { name: 'Av. Libertad',   dist: 0.93, routes: ['42','22'], x: 0.82, y: 0.30 },
-];
-
-const STREETS = [
-  { x1:.0, y1:.38, x2:1,  y2:.38, traffic: 0.62, name: 'Av. Principal' },
-  { x1:.0, y1:.62, x2:1,  y2:.62, traffic: 0.44, name: 'Calle 5 Norte' },
-  { x1:.42,y1:.0,  x2:.42,y2:1,   traffic: 0.80, name: 'Bulevar Central' },
-  { x1:.68,y1:.0,  x2:.68,y2:1,   traffic: 0.29, name: 'Ruta Costera' },
-  { x1:.20,y1:.0,  x2:.80,y2:1,   traffic: 0.55, name: 'Diagonal Norte' },
-  { x1:.0, y1:.20, x2:1,  y2:.80, traffic: 0.35, name: 'Diagonal Sur' },
-];
-
-const INCIDENTS = [
-  { icon: '⚠️', type: 'warning', title: 'Obra en Bulevar Central', sub: 'Carril derecho bloqueado · 500m', color: 'rgba(255,225,53,0.15)', borderColor: 'rgba(255,225,53,0.3)' },
-  { icon: '🚧', type: 'danger',  title: 'Accidente Av. Principal', sub: 'Tráfico reducido · 1.2 km', color: 'rgba(255,107,26,0.15)', borderColor: 'rgba(255,107,26,0.3)' },
-  { icon: 'ℹ️', type: 'info',    title: 'Desfile Calle 5 Norte', sub: 'Desviación temporal hasta 18:00', color: 'rgba(0,229,255,0.1)', borderColor: 'rgba(0,229,255,0.25)' },
-];
-
-// ──────────────────────────────────────────────────────────────────────
-// BUS INIT — each bus starts on a random network edge
-// ──────────────────────────────────────────────────────────────────────
-function makeBus(route, idOverride) {
-  const fromNode = Math.floor(Math.random() * NODES.length);
-  const neighbors = ADJ[fromNode];
-  const toNode = neighbors[Math.floor(Math.random() * neighbors.length)];
-  const segDist = Math.hypot(
-    NODES[toNode].x - NODES[fromNode].x,
-    NODES[toNode].y - NODES[fromNode].y
-  );
-  // physSpeed: normalized canvas-units per frame at ~60fps
-  // Targeting ~8-18s per medium segment (length≈0.28)
-  const physSpeed = 0.00055 + Math.random() * 0.00045;
+// World → canvas
+function w2c(wx, wy) {
   return {
-    ...route,
-    id: idOverride ?? route.id,
-    fromNode,
-    toNode,
-    prevNode: -1,
-    progress: Math.random(),
-    segDist,
-    physSpeed,
-    // current pixel position (updated each frame)
-    x: lerp(NODES[fromNode].x, NODES[toNode].x, 0.5),
-    y: lerp(NODES[fromNode].y, NODES[toNode].y, 0.5),
-    // angle in radians (for bus rotation)
-    angle: Math.atan2(
-      (NODES[toNode].y - NODES[fromNode].y),
-      (NODES[toNode].x - NODES[fromNode].x)
-    ),
-    // displayed speed (km/h) — independent of pixel speed
-    speed: 28 + Math.random() * 38,
-    passengers: Math.floor(10 + Math.random() * 65),
-    capacity: 80,
-    pauseFrames: 0,          // brief pause at intersections
-    trail: [],               // [{x,y}] recent positions for trail effect
+    x: (wx - cam.x) * cam.zoom + canvas.width  / 2,
+    y: (wy - cam.y) * cam.zoom + canvas.height / 2,
+  };
+}
+// Canvas → world
+function c2w(cx, cy) {
+  return {
+    x: (cx - canvas.width  / 2) / cam.zoom + cam.x,
+    y: (cy - canvas.height / 2) / cam.zoom + cam.y,
   };
 }
 
-let buses = ROUTES.map(r => makeBus(r));
-// 9 extra buses on same routes
-for (let i = 0; i < 9; i++) {
-  buses.push(makeBus(ROUTES[i % ROUTES.length], 100 + i));
+function onScreen(wx, wy, margin = 60) {
+  const p = w2c(wx, wy);
+  return p.x > -margin && p.x < canvas.width  + margin &&
+         p.y > -margin && p.y < canvas.height + margin;
 }
 
-// ──────────────────────────────────────────────────────────────────────
-// CANVAS MAP
-// ──────────────────────────────────────────────────────────────────────
-const canvas = document.getElementById('map-canvas');
-const ctx = canvas.getContext('2d');
-let scale = 1;
-let animFrame;
+// ══════════════════════════════════════════════════════════════
+// STREET NETWORK
+// ══════════════════════════════════════════════════════════════
+// Types: 'hwy' | 'major' | 'minor'
+// Streets define the visible road surface; routes draw on top.
 
-function resizeCanvas() {
-  const wrap = document.getElementById('map-wrap');
-  canvas.width  = wrap.clientWidth;
-  canvas.height = wrap.clientHeight;
+const STREETS = [
+  // ── Major horizontal avenues
+  { name: 'Av. Insurgentes',     type:'major',  pts:[{x:0,y:400},{x:2000,y:400}] },
+  { name: 'Av. Juárez',          type:'major',  pts:[{x:0,y:800},{x:2000,y:800}] },
+  { name: 'Av. del Sur',         type:'major',  pts:[{x:0,y:1200},{x:2000,y:1200}] },
+  // ── Major vertical avenues
+  { name: 'Bulevar Central',     type:'major',  pts:[{x:600,y:0},{x:600,y:1400}] },
+  { name: 'Ruta Costera',        type:'major',  pts:[{x:1400,y:0},{x:1400,y:1400}] },
+  // ── Minor horizontal
+  { name: 'Calle Norte',         type:'minor',  pts:[{x:200,y:200},{x:1800,y:200}] },
+  { name: 'Calle 1',             type:'minor',  pts:[{x:200,y:600},{x:1800,y:600}] },
+  { name: 'Calle 2',             type:'minor',  pts:[{x:200,y:1000},{x:1800,y:1000}] },
+  { name: 'Calle Sur',           type:'minor',  pts:[{x:200,y:1350},{x:1800,y:1350}] },
+  // ── Minor vertical
+  { name: 'C. Poniente',         type:'minor',  pts:[{x:200,y:100},{x:200,y:1350}] },
+  { name: 'C. Oriente 1',        type:'minor',  pts:[{x:400,y:100},{x:400,y:1350}] },
+  { name: 'C. Oriente 2',        type:'minor',  pts:[{x:800,y:100},{x:800,y:1350}] },
+  { name: 'C. Oriente 3',        type:'minor',  pts:[{x:1000,y:100},{x:1000,y:1350}] },
+  { name: 'C. Oriente 4',        type:'minor',  pts:[{x:1200,y:100},{x:1200,y:1350}] },
+  { name: 'C. Oriente 5',        type:'minor',  pts:[{x:1600,y:100},{x:1600,y:1350}] },
+  { name: 'C. Oriente 6',        type:'minor',  pts:[{x:1800,y:100},{x:1800,y:1350}] },
+  // ── Diagonals
+  { name: 'Diagonal Reforma',    type:'diag',   pts:[{x:200,y:800},{x:400,y:600},{x:600,y:400},{x:800,y:200}] },
+  { name: 'Carret. Aeropuerto',  type:'diag',   pts:[{x:800,y:200},{x:1000,y:400},{x:1200,y:600},{x:1400,y:800}] },
+];
+
+// ══════════════════════════════════════════════════════════════
+// ROUTES — buses follow these paths
+// ══════════════════════════════════════════════════════════════
+const ROUTE_DEFS = [
+  {
+    id:'R42', num:'42', dest:'Campus Sur — Z. Industrial',
+    color:'#4285f4',
+    path:[
+      {x:100,y:800},{x:200,y:800},{x:400,y:800},{x:600,y:800},
+      {x:800,y:800},{x:1000,y:800},{x:1200,y:800},{x:1400,y:800},
+      {x:1600,y:800},{x:1800,y:800},{x:1900,y:800}
+    ],
+    stopPts:[
+      {x:200,y:800},{x:600,y:800},{x:1000,y:800},
+      {x:1400,y:800},{x:1800,y:800}
+    ],
+    baseSpeed: 17,
+  },
+  {
+    id:'R7A', num:'7A', dest:'Terminal Norte — Mercado',
+    color:'#0f9d58',
+    path:[
+      {x:600,y:80},{x:600,y:200},{x:600,y:400},
+      {x:600,y:600},{x:600,y:800},{x:600,y:1000},
+      {x:600,y:1200},{x:600,y:1380}
+    ],
+    stopPts:[
+      {x:600,y:200},{x:600,y:400},
+      {x:600,y:800},{x:600,y:1200}
+    ],
+    baseSpeed: 15,
+  },
+  {
+    id:'R15', num:'15', dest:'Campus — Aeropuerto (Diagonal)',
+    color:'#f4511e',
+    path:[
+      {x:200,y:800},{x:400,y:600},{x:600,y:400},
+      {x:800,y:400},{x:1000,y:400},{x:1200,y:400},
+      {x:1400,y:400},{x:1600,y:400}
+    ],
+    stopPts:[
+      {x:200,y:800},{x:600,y:400},
+      {x:1000,y:400},{x:1600,y:400}
+    ],
+    baseSpeed: 20,
+  },
+  {
+    id:'RX3', num:'X3', dest:'Exprés Insurgentes',
+    color:'#db4437',
+    path:[
+      {x:80,y:400},{x:200,y:400},{x:400,y:400},{x:600,y:400},
+      {x:800,y:400},{x:1000,y:400},{x:1200,y:400},
+      {x:1400,y:400},{x:1600,y:400},{x:1800,y:400},{x:1920,y:400}
+    ],
+    stopPts:[
+      {x:200,y:400},{x:600,y:400},
+      {x:1200,y:400},{x:1600,y:400}
+    ],
+    baseSpeed: 28,
+  },
+  {
+    id:'R22', num:'22', dest:'Terminal Costera N–S',
+    color:'#7c3aed',
+    path:[
+      {x:1400,y:80},{x:1400,y:200},{x:1400,y:400},
+      {x:1400,y:600},{x:1400,y:800},{x:1400,y:1000},
+      {x:1400,y:1200},{x:1400,y:1380}
+    ],
+    stopPts:[
+      {x:1400,y:200},{x:1400,y:400},
+      {x:1400,y:800},{x:1400,y:1200}
+    ],
+    baseSpeed: 16,
+  },
+];
+
+// Precompute route geometry
+function buildRoute(def) {
+  const r = { ...def };
+  let cumLen = 0;
+  r.segs = [];
+  for (let i = 0; i < r.path.length - 1; i++) {
+    const a = r.path[i], b = r.path[i + 1];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    r.segs.push({ a, b, len, cumStart: cumLen, angle: Math.atan2(dy, dx) });
+    cumLen += len;
+  }
+  r.totalLen = cumLen;
+
+  // Map each stop to cumulative distance along route
+  r.stopDists = r.stopPts.map(sp => {
+    let best = Infinity, bestD = 0;
+    r.segs.forEach(seg => {
+      const dx = seg.b.x - seg.a.x, dy = seg.b.y - seg.a.y;
+      const len2 = dx*dx + dy*dy;
+      const t = len2 > 0
+        ? Math.max(0, Math.min(1, ((sp.x-seg.a.x)*dx + (sp.y-seg.a.y)*dy) / len2))
+        : 0;
+      const px = seg.a.x + dx*t, py = seg.a.y + dy*t;
+      const d = Math.hypot(px - sp.x, py - sp.y);
+      if (d < best) { best = d; bestD = seg.cumStart + t * seg.len; }
+    });
+    return bestD;
+  });
+  return r;
 }
 
-function trafficColor(t) {
-  if (t < 0.4) return '#39ff6e';
-  if (t < 0.65) return '#ffe135';
-  return '#ff6b1a';
+const ROUTES = ROUTE_DEFS.map(buildRoute);
+
+// ── Get position & angle on route at cumulative distance ──
+function routePos(route, dist) {
+  const d = ((dist % route.totalLen) + route.totalLen) % route.totalLen;
+  for (const seg of route.segs) {
+    if (d <= seg.cumStart + seg.len + 0.001) {
+      const t = Math.min(1, (d - seg.cumStart) / Math.max(seg.len, 0.001));
+      return {
+        x:     seg.a.x + (seg.b.x - seg.a.x) * t,
+        y:     seg.a.y + (seg.b.y - seg.a.y) * t,
+        angle: seg.angle,
+      };
+    }
+  }
+  const last = route.path[route.path.length - 1];
+  return { x: last.x, y: last.y, angle: 0 };
 }
 
-// ── rounded rect helper ──
-function roundRect(ctx, x, y, w, h, r) {
+// ══════════════════════════════════════════════════════════════
+// STOPS (displayed independently of routes)
+// ══════════════════════════════════════════════════════════════
+const STOPS = [
+  { name:'Campus Sur',         x:200,  y:800,  routes:['42','15'] },
+  { name:'Plaza Mayor',        x:600,  y:800,  routes:['42','7A'] },
+  { name:'Hospital Central',   x:1000, y:800,  routes:['42'] },
+  { name:'Puerto Viejo',       x:1400, y:800,  routes:['42','22'] },
+  { name:'Z. Industrial',      x:1800, y:800,  routes:['42'] },
+  { name:'Terminal Norte',     x:600,  y:200,  routes:['7A'] },
+  { name:'Insurgentes-Bulevar',x:600,  y:400,  routes:['7A','15','X3'] },
+  { name:'Mercado Central',    x:600,  y:1200, routes:['7A'] },
+  { name:'Diagonal/Insurgentes',x:200, y:800,  routes:['15'] }, // same as Campus Sur
+  { name:'Estadio',            x:1000, y:400,  routes:['15','X3'] },
+  { name:'Aeropuerto',         x:1600, y:400,  routes:['15','X3'] },
+  { name:'Periférico E',       x:200,  y:400,  routes:['X3'] },
+  { name:'Terminal Costera N', x:1400, y:200,  routes:['22'] },
+  { name:'Costera-Insurgentes',x:1400, y:400,  routes:['22','X3'] },
+  { name:'Terminal Costera S', x:1400, y:1200, routes:['22'] },
+];
+
+// Deduplicate stops very close together
+const STOPS_UNIQUE = [];
+STOPS.forEach(s => {
+  if (!STOPS_UNIQUE.find(u => Math.hypot(u.x-s.x, u.y-s.y) < 5)) {
+    STOPS_UNIQUE.push(s);
+  }
+});
+
+// ══════════════════════════════════════════════════════════════
+// BUSES
+// ══════════════════════════════════════════════════════════════
+function makeBus(route, progressFrac) {
+  const d = progressFrac * route.totalLen;
+  const pos = routePos(route, d);
+  return {
+    route,
+    dist:         d,
+    speed:        route.baseSpeed + (Math.random() - 0.5) * 6,
+    dispSpeed:    Math.round(25 + Math.random() * 20),
+    passengers:   Math.floor(8 + Math.random() * 68),
+    capacity:     80,
+    x:            pos.x,
+    y:            pos.y,
+    angle:        pos.angle,
+    pauseTime:    0,
+    trail:        [],
+    trailTick:    0,
+    nextStop:     0, // index into route.stopDists
+  };
+}
+
+// 3 buses per route, evenly spaced
+const BUSES = [];
+ROUTES.forEach(r => {
+  for (let i = 0; i < 3; i++) {
+    BUSES.push(makeBus(r, i / 3));
+  }
+});
+
+function updateBus(bus, dt) {
+  // At stop: count down
+  if (bus.pauseTime > 0) {
+    bus.pauseTime = Math.max(0, bus.pauseTime - dt);
+    if (bus.pauseTime === 0) {
+      bus.dispSpeed = Math.round(20 + Math.random() * 25);
+    }
+    return;
+  }
+
+  const advance = bus.speed * dt;
+  const prevDist = bus.dist;
+
+  // Check upcoming stop
+  const route = bus.route;
+  let hitStop = false;
+  for (let i = 0; i < route.stopDists.length; i++) {
+    const sd = route.stopDists[i];
+    // Crossed this stop this frame?
+    const crossed =
+      (prevDist <= sd && bus.dist + advance > sd) ||
+      // wrap-around case
+      (bus.dist + advance >= route.totalLen && sd < (bus.dist + advance) % route.totalLen);
+    if (crossed) {
+      bus.dist = sd;
+      bus.pauseTime = 2.5 + Math.random() * 4; // 2.5–6.5s stop
+      bus.passengers = Math.max(0, Math.min(bus.capacity,
+        bus.passengers + Math.round((Math.random() - 0.45) * 14)));
+      hitStop = true;
+      break;
+    }
+  }
+
+  if (!hitStop) {
+    bus.dist = (bus.dist + advance) % route.totalLen;
+  }
+
+  const pos = routePos(route, bus.dist);
+  bus.x = pos.x;
+  bus.y = pos.y;
+  bus.angle = pos.angle;
+
+  // Trail
+  bus.trailTick += dt;
+  if (bus.trailTick >= 0.1 && !hitStop) {
+    bus.trailTick = 0;
+    bus.trail.push({ x: bus.x, y: bus.y });
+    if (bus.trail.length > 14) bus.trail.shift();
+  }
+
+  // Gradual speed variation (realistic)
+  if (Math.random() < 0.015) {
+    bus.speed = route.baseSpeed * (0.65 + Math.random() * 0.7);
+    if (bus.pauseTime <= 0) {
+      bus.dispSpeed = Math.max(12, Math.min(60,
+        bus.dispSpeed + Math.round((Math.random() - 0.5) * 10)));
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// DRAWING HELPERS
+// ══════════════════════════════════════════════════════════════
+function rrect(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
   ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
   ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
   ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.arcTo(x, y, x + r, y, r);
   ctx.closePath();
 }
 
+// Street widths in world units (scaled by cam.zoom)
+const STREET_W   = { hwy: 14, major: 10, minor: 6, diag: 7 };
+const STREET_COL = { hwy: '#354e68', major: '#2d4257', minor: '#22324a', diag: '#253345' };
+
+// ══════════════════════════════════════════════════════════════
+// MAIN DRAW LOOP
+// ══════════════════════════════════════════════════════════════
 function drawMap() {
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
 
-  // Background gradient
-  const bg = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.8);
-  bg.addColorStop(0, '#081428');
-  bg.addColorStop(1, '#050a12');
-  ctx.fillStyle = bg;
+  // ── Background ──
+  ctx.fillStyle = '#1d2738';
   ctx.fillRect(0, 0, W, H);
 
-  // ── Streets ──
-  STREETS.forEach(s => {
-    const x1 = s.x1 * W, y1 = s.y1 * H;
-    const x2 = s.x2 * W, y2 = s.y2 * H;
-    const col = trafficColor(s.traffic);
+  // Subtle radial vignette for depth
+  const vig = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.75);
+  vig.addColorStop(0, 'rgba(255,255,255,0.02)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.25)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
 
-    // glow halo
-    ctx.shadowColor = col; ctx.shadowBlur = 7;
-    ctx.strokeStyle = col + '45'; ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  // ── Streets (back to front: minor → diag → major) ──
+  const streetOrder = ['minor', 'diag', 'major'];
+  streetOrder.forEach(type => {
+    STREETS.filter(s => s.type === type).forEach(s => {
+      const pts = s.pts.map(p => w2c(p.x, p.y));
+      // Quick visibility check
+      if (!pts.some(p => p.x > -20 && p.x < W+20 && p.y > -20 && p.y < H+20)) return;
 
-    // road surface
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = col + 'aa'; ctx.lineWidth = 2;
-    ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      const lw = (STREET_W[type] || 6) * cam.zoom;
+      if (lw < 0.4) return;
 
-    // center dashes
-    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
-    ctx.lineWidth = 1; ctx.setLineDash([8, 14]);
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    ctx.setLineDash([]);
+      ctx.save();
+      ctx.beginPath();
+      pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.strokeStyle = STREET_COL[type] || '#22324a';
+      ctx.lineWidth   = lw;
+      ctx.lineCap     = 'round';
+      ctx.lineJoin    = 'round';
+      ctx.stroke();
+
+      // Road edge highlight for major/hwy (subtle lighter stroke)
+      if ((type === 'major' || type === 'hwy') && lw > 3) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+        ctx.lineWidth = lw - 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  });
+
+  // ── Route overlays (colored lines on streets) ──
+  ROUTES.forEach(r => {
+    const pts = r.path.map(p => w2c(p.x, p.y));
+    ctx.save();
+    ctx.beginPath();
+    pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth   = Math.max(1.5, 3.5 * cam.zoom);
+    ctx.globalAlpha = 0.75;
+    ctx.lineCap     = 'round';
+    ctx.lineJoin    = 'round';
+    ctx.stroke();
+
+    // Thin white highlight on top
+    ctx.globalAlpha = 0.12;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth   = Math.max(0.5, 1 * cam.zoom);
+    ctx.stroke();
+    ctx.restore();
   });
 
   // ── Bus trails ──
-  buses.forEach(b => {
-    if (b.trail.length < 2) return;
+  BUSES.forEach(bus => {
+    if (bus.trail.length < 2) return;
     ctx.save();
-    for (let i = 1; i < b.trail.length; i++) {
-      const alpha = (i / b.trail.length) * 0.35;
-      ctx.strokeStyle = b.color + Math.round(alpha * 255).toString(16).padStart(2,'0');
-      ctx.lineWidth = 2.5 * (i / b.trail.length);
-      ctx.lineCap = 'round';
+    for (let i = 1; i < bus.trail.length; i++) {
+      const a = w2c(bus.trail[i-1].x, bus.trail[i-1].y);
+      const b = w2c(bus.trail[i].x,   bus.trail[i].y);
+      ctx.globalAlpha = (i / bus.trail.length) * 0.28;
+      ctx.strokeStyle = bus.route.color;
+      ctx.lineWidth   = 2 * cam.zoom;
+      ctx.lineCap     = 'round';
       ctx.beginPath();
-      ctx.moveTo(b.trail[i-1].x * W, b.trail[i-1].y * H);
-      ctx.lineTo(b.trail[i].x * W, b.trail[i].y * H);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
       ctx.stroke();
     }
     ctx.restore();
   });
 
   // ── Stops ──
-  STOPS.forEach((s, i) => {
-    const x = s.x * W, y = s.y * H;
-    const pulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.003 + i);
+  const showStopNames = cam.zoom > 0.5;
+  const stopR = Math.max(3.5, 5.5 * cam.zoom);
+  STOPS_UNIQUE.forEach(stop => {
+    if (!onScreen(stop.x, stop.y)) return;
+    const p = w2c(stop.x, stop.y);
 
-    // pulse halo
-    ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 12 * pulse;
-    ctx.fillStyle = `rgba(0,229,255,${0.04 + 0.04 * pulse})`;
-    ctx.beginPath(); ctx.arc(x, y, 14 + 4 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    // Outer ring (route color mix or white)
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, stopR + 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#253346';
+    ctx.fill();
 
-    // outer ring
-    ctx.shadowBlur = 0; ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.5;
-    ctx.globalAlpha = 0.45 + 0.35 * pulse;
-    ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 1;
+    // White fill
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, stopR, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
 
-    // core dot
-    ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 8;
-    ctx.fillStyle = '#00e5ff';
-    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
+    // Small colored dot for first route
+    const firstRoute = ROUTES.find(r => stop.routes.includes(r.num));
+    if (firstRoute && stopR > 3) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, stopR * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = firstRoute.color;
+      ctx.fill();
+    }
+    ctx.restore();
 
-    // label background
-    ctx.font = '10px "Exo 2"';
-    const lw = ctx.measureText(s.name).width;
-    ctx.fillStyle = 'rgba(5,10,18,0.82)';
-    ctx.fillRect(x + 12, y - 9, lw + 8, 16);
-    ctx.fillStyle = '#cde4f5';
-    ctx.fillText(s.name, x + 16, y + 2);
+    // Name label
+    if (showStopNames) {
+      ctx.save();
+      const fs = Math.max(9.5, 10.5 * Math.min(cam.zoom, 1));
+      ctx.font = `500 ${fs}px 'DM Sans', sans-serif`;
+      const tw = ctx.measureText(stop.name).width;
+      ctx.fillStyle = 'rgba(17,24,36,0.88)';
+      ctx.fillRect(p.x + stopR + 4, p.y - 9, tw + 8, 17);
+      ctx.fillStyle = '#e2eaf5';
+      ctx.fillText(stop.name, p.x + stopR + 8, p.y + 4);
+      ctx.restore();
+    }
   });
 
   // ── Buses ──
-  buses.forEach(b => {
-    const x = b.x * W, y = b.y * H;
-    const col = b.color;
+  const BW = Math.max(7, 18 * Math.min(cam.zoom, 1.2));
+  const BH = Math.max(4, 10 * Math.min(cam.zoom, 1.2));
+
+  BUSES.forEach(bus => {
+    if (!onScreen(bus.x, bus.y, 40)) return;
+    const p = w2c(bus.x, bus.y);
+    const atStop = bus.pauseTime > 0;
 
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(b.angle);
+    ctx.translate(p.x, p.y);
+    ctx.rotate(bus.angle);
 
-    // outer glow
-    ctx.shadowColor = col; ctx.shadowBlur = 16;
-    ctx.fillStyle = col + '28';
-    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
+    // Drop shadow
+    ctx.shadowColor   = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur    = 10;
+    ctx.shadowOffsetY = 2;
 
-    // bus body (rotated with travel direction)
-    ctx.shadowColor = col; ctx.shadowBlur = 7;
-    ctx.fillStyle = col;
-    roundRect(ctx, -9, -5, 18, 10, 3);
+    // Body
+    ctx.fillStyle = bus.route.color;
+    rrect(ctx, -BW/2, -BH/2, BW, BH, BH * 0.32);
     ctx.fill();
-    ctx.shadowBlur = 0;
 
-    // front window / direction indicator
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.fillRect(7, -3, 2.5, 6);
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 
-    // side windows
-    ctx.fillStyle = 'rgba(5,10,18,0.72)';
-    ctx.fillRect(-6, -3, 4, 6);
-    ctx.fillRect(-0.5, -3, 4, 6);
+    // Windows (dark rectangles on body)
+    const winH = BH * 0.55;
+    const winY = -winH / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(-BW * 0.38, winY, BW * 0.28, winH);
+    ctx.fillRect(-BW * 0.05, winY, BW * 0.25, winH);
+
+    // Front face (lighter end)
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillRect(BW/2 - 2.5, -BH/2 + 1, 2, BH - 2);
+
+    // Stopped indicator (gentle ring)
+    if (atStop) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, BH * 0.85, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     ctx.restore();
 
-    // route number always horizontal
-    ctx.fillStyle = col;
-    ctx.font = 'bold 8px "JetBrains Mono"';
-    ctx.textAlign = 'center';
-    ctx.fillText(b.num, x, y + 19);
-    ctx.textAlign = 'left';
+    // Route number label (always horizontal)
+    if (cam.zoom > 0.28) {
+      const fs = Math.max(7.5, Math.min(11, 10 * cam.zoom));
+      ctx.save();
+      ctx.font = `700 ${fs}px 'DM Sans', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = bus.route.color;
+      ctx.globalAlpha = 0.92;
+      ctx.fillText(bus.route.num, p.x, p.y + BH * 0.5 + fs + 2);
+      ctx.restore();
+    }
+
+    // Speed badge at high zoom
+    if (cam.zoom > 1.0 && !atStop) {
+      const speed = `${bus.dispSpeed} km/h`;
+      const fs = 8.5;
+      ctx.save();
+      ctx.font = `500 ${fs}px 'DM Mono', monospace`;
+      ctx.textAlign = 'center';
+      const tw = ctx.measureText(speed).width;
+      ctx.fillStyle = 'rgba(17,24,36,0.8)';
+      ctx.fillRect(p.x - tw/2 - 4, p.y - BH - 14, tw + 8, 12);
+      ctx.fillStyle = '#e2eaf5';
+      ctx.fillText(speed, p.x, p.y - BH - 5);
+      ctx.restore();
+    }
   });
 
   // ── User location ──
-  const ux = 0.45 * W, uy = 0.45 * H;
-  const p2 = 0.5 + 0.5 * Math.sin(Date.now() * 0.002);
+  {
+    const p = w2c(USER.x, USER.y);
+    const t = Date.now() * 0.002;
+    const pulse = 0.5 + 0.5 * Math.sin(t);
 
-  ctx.fillStyle = `rgba(255,255,255,${0.07 + 0.05 * p2})`;
-  ctx.beginPath(); ctx.arc(ux, uy, 22 + 6 * p2, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    // Accuracy radius
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, (18 + 6 * pulse) * Math.max(0.6, cam.zoom), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(66,133,244,0.1)';
+    ctx.fill();
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(ux, uy, 14, 0, Math.PI * 2); ctx.stroke();
+    // White core + blue border
+    ctx.shadowColor = 'rgba(66,133,244,0.7)';
+    ctx.shadowBlur  = 14;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(5, 7 * Math.min(cam.zoom, 1.5)), 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.shadowBlur = 0;
 
-  ctx.shadowColor = '#fff'; ctx.shadowBlur = 10;
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.arc(ux, uy, 6, 0, Math.PI * 2); ctx.fill();
-  ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#4285f4';
+    ctx.lineWidth   = 2.5;
+    ctx.stroke();
+    ctx.restore();
 
-  ctx.fillStyle = 'rgba(5,10,18,0.78)';
-  ctx.fillRect(ux + 16, uy - 8, 56, 16);
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  ctx.font = '10px "Exo 2"';
-  ctx.fillText('Tú estás aquí', ux + 19, uy + 3);
+    // Label at medium+ zoom
+    if (cam.zoom > 0.35) {
+      const label = 'Tú estás aquí';
+      ctx.save();
+      ctx.font = `500 10px 'DM Sans', sans-serif`;
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(14,22,36,0.9)';
+      ctx.fillRect(p.x + 11, p.y - 9, tw + 8, 16);
+      ctx.fillStyle = '#e2eaf5';
+      ctx.fillText(label, p.x + 15, p.y + 3);
+      ctx.restore();
+    }
+  }
+
+  // ── Street name labels ──
+  if (cam.zoom > 0.65) {
+    ctx.save();
+    const fs = Math.min(11, 10 * cam.zoom);
+    ctx.font      = `500 ${fs}px 'DM Sans', sans-serif`;
+    ctx.fillStyle = 'rgba(180,210,240,0.45)';
+    ctx.textAlign = 'center';
+    STREETS.filter(s => s.type === 'major').forEach(s => {
+      const pts = s.pts;
+      const mx = (pts[0].x + pts[pts.length-1].x) / 2;
+      const my = (pts[0].y + pts[pts.length-1].y) / 2;
+      if (!onScreen(mx, my, 0)) return;
+      const p = w2c(mx, my);
+      ctx.fillText(s.name, p.x, p.y);
+    });
+    ctx.textAlign = 'left';
+    ctx.restore();
+  }
 }
 
-// ── Bus movement along road network ──
-const TRAIL_MAX = 18;    // trail history length
-const TRAIL_INTERVAL = 3; // record position every N frames
-let frameCount = 0;
-
-function updateBuses() {
-  frameCount++;
-  buses.forEach(b => {
-    // ── Pause at intersections ──
-    if (b.pauseFrames > 0) { b.pauseFrames--; return; }
-
-    // Advance along current edge
-    // Scale physSpeed by displayed speed so faster buses look faster
-    const speedFactor = b.speed / 45; // 45 km/h is "normal"
-    b.progress += (b.physSpeed / b.segDist) * speedFactor * scale;
-
-    // Record trail (every few frames to avoid noise)
-    if (frameCount % TRAIL_INTERVAL === 0) {
-      b.trail.push({ x: b.x, y: b.y });
-      if (b.trail.length > TRAIL_MAX) b.trail.shift();
-    }
-
-    if (b.progress >= 1) {
-      // Arrive at toNode
-      b.progress = 0;
-      b.prevNode = b.fromNode;
-      b.fromNode = b.toNode;
-
-      // Pick next edge — avoid going straight back (unless dead end)
-      const options = ADJ[b.fromNode].filter(n => n !== b.prevNode);
-      b.toNode = options.length > 0
-        ? options[Math.floor(Math.random() * options.length)]
-        : b.prevNode;  // dead end: reverse
-
-      b.segDist = Math.hypot(
-        NODES[b.toNode].x - NODES[b.fromNode].x,
-        NODES[b.toNode].y - NODES[b.fromNode].y
-      );
-
-      // Smooth angle target
-      b.angle = Math.atan2(
-        NODES[b.toNode].y - NODES[b.fromNode].y,
-        NODES[b.toNode].x - NODES[b.fromNode].x
-      );
-
-      // Brief stop at busy intersections (≥3 connections = crossing)
-      if (ADJ[b.fromNode].length >= 3) {
-        b.pauseFrames = Math.floor(15 + Math.random() * 35); // ~0.25–0.85s
-      }
-
-      // Fluctuate displayed speed + passenger count
-      b.speed  = Math.max(12, Math.min(68, b.speed  + (Math.random() - 0.5) * 10));
-      b.passengers = Math.max(0, Math.min(b.capacity, b.passengers + Math.round((Math.random() - 0.48) * 4)));
-    }
-
-    // Update position by interpolating along current edge
-    b.x = lerp(NODES[b.fromNode].x, NODES[b.toNode].x, b.progress);
-    b.y = lerp(NODES[b.fromNode].y, NODES[b.toNode].y, b.progress);
-  });
-}
-
-function loop() {
-  updateBuses();
+// ══════════════════════════════════════════════════════════════
+// ANIMATION LOOP
+// ══════════════════════════════════════════════════════════════
+let lastT = 0;
+function loop(now) {
+  const dt = Math.min((now - lastT) / 1000, 0.08);
+  lastT = now;
+  BUSES.forEach(b => updateBus(b, dt));
   drawMap();
-  animFrame = requestAnimationFrame(loop);
+  requestAnimationFrame(loop);
 }
 
-// ── Canvas hover tooltip ──
-canvas.addEventListener('mousemove', e => {
-  const rect = canvas.getBoundingClientRect();
-  const mx = (e.clientX - rect.left) / canvas.width;
-  const my = (e.clientY - rect.top)  / canvas.height;
-  const tip = document.getElementById('tooltip');
+// ══════════════════════════════════════════════════════════════
+// CAMERA CONTROLS
+// ══════════════════════════════════════════════════════════════
+function clampCam() {
+  cam.x = Math.max(-200, Math.min(WORLD.w + 200, cam.x));
+  cam.y = Math.max(-200, Math.min(WORLD.h + 200, cam.y));
+  cam.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.zoom));
+}
+function updateZoomBadge() {
+  document.getElementById('zoom-level').textContent =
+    Math.round(cam.zoom / 0.37 * 100) + '%';
+}
 
-  const hit = buses.find(b => Math.hypot(b.x - mx, b.y - my) < 0.025);
+// ── Drag ──
+let isDragging = false;
+let dragStart = {x:0,y:0}, camStart = {x:0,y:0};
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  isDragging = true;
+  dragStart  = {x: e.clientX, y: e.clientY};
+  camStart   = {x: cam.x, y: cam.y};
+  document.getElementById('map-wrap').classList.add('dragging');
+});
+window.addEventListener('mousemove', e => {
+  if (isDragging) {
+    cam.x = camStart.x - (e.clientX - dragStart.x) / cam.zoom;
+    cam.y = camStart.y - (e.clientY - dragStart.y) / cam.zoom;
+    clampCam();
+  } else {
+    handleTooltip(e);
+  }
+});
+window.addEventListener('mouseup', () => {
+  isDragging = false;
+  document.getElementById('map-wrap').classList.remove('dragging');
+});
+
+// ── Mouse wheel zoom ──
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect   = canvas.getBoundingClientRect();
+  const mx     = e.clientX - rect.left;
+  const my     = e.clientY - rect.top;
+  const before = c2w(mx, my);
+  const factor = e.deltaY < 0 ? 1.12 : 0.89;
+  cam.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.zoom * factor));
+  const after  = c2w(mx, my);
+  cam.x += before.x - after.x;
+  cam.y += before.y - after.y;
+  clampCam();
+  updateZoomBadge();
+}, { passive: false });
+
+// ── Zoom buttons ──
+document.getElementById('zoom-in').addEventListener('click', () => {
+  cam.zoom = Math.min(ZOOM_MAX, cam.zoom * 1.3);
+  clampCam(); updateZoomBadge();
+});
+document.getElementById('zoom-out').addEventListener('click', () => {
+  cam.zoom = Math.max(ZOOM_MIN, cam.zoom * 0.77);
+  clampCam(); updateZoomBadge();
+});
+document.getElementById('center-btn').addEventListener('click', () => {
+  cam.x = 960; cam.y = 720; cam.zoom = 0.37;
+  updateZoomBadge();
+  showToast('📍 Vista centrada');
+});
+
+// ── Touch pan & pinch zoom ──
+let touchStart = null;
+let pinchDist0 = 0, camZoom0 = 0;
+
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (e.touches.length === 1) {
+    isDragging = true;
+    dragStart  = {x: e.touches[0].clientX, y: e.touches[0].clientY};
+    camStart   = {x: cam.x, y: cam.y};
+  } else if (e.touches.length === 2) {
+    isDragging = false;
+    pinchDist0 = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    camZoom0 = cam.zoom;
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length === 1 && isDragging) {
+    cam.x = camStart.x - (e.touches[0].clientX - dragStart.x) / cam.zoom;
+    cam.y = camStart.y - (e.touches[0].clientY - dragStart.y) / cam.zoom;
+    clampCam();
+  } else if (e.touches.length === 2) {
+    const d = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    cam.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, camZoom0 * d / pinchDist0));
+    updateZoomBadge();
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  if (e.touches.length === 0) {
+    if (e.changedTouches.length === 1) {
+      const rect = canvas.getBoundingClientRect();
+      const cx   = e.changedTouches[0].clientX - rect.left;
+      const cy   = e.changedTouches[0].clientY - rect.top;
+      const wPos = c2w(cx, cy);
+      const hit  = BUSES.find(b => Math.hypot(b.x - wPos.x, b.y - wPos.y) * cam.zoom < 25);
+      if (hit) showToast(`🚌 Bus ${hit.route.num} — ${hit.pauseTime > 0 ? 'Parado en parada' : hit.dispSpeed + ' km/h'}`);
+    }
+    isDragging = false;
+  }
+}, { passive: false });
+
+// ── Tooltip ──
+function handleTooltip(e) {
+  const rect = canvas.getBoundingClientRect();
+  const cx   = e.clientX - rect.left;
+  const cy   = e.clientY - rect.top;
+  const tip  = document.getElementById('tip');
+
+  // Only show tip if cursor is over the map area
+  if (cx < 0 || cx > canvas.width || cy < 0 || cy > canvas.height) {
+    tip.style.display = 'none';
+    return;
+  }
+
+  const wPos = c2w(cx, cy);
+  const hit  = BUSES.find(b => Math.hypot(b.x - wPos.x, b.y - wPos.y) * cam.zoom < 22);
+
   if (hit) {
-    const ux = 0.45, uy = 0.45;
-    const distKm = (Math.hypot(hit.x - ux, hit.y - uy) * 8).toFixed(2);
-    const etaMin = Math.max(1, Math.round(distKm / (hit.speed / 60)));
-    document.getElementById('tt-title').textContent = `🚌 Bus ${hit.num}`;
-    document.getElementById('tt-ruta').textContent = hit.dest;
-    document.getElementById('tt-vel').textContent = `${Math.round(hit.speed)} km/h`;
-    document.getElementById('tt-dist').textContent = `${distKm} km`;
-    document.getElementById('tt-eta').textContent = `${etaMin} min`;
-    document.getElementById('tt-pass').textContent = `${hit.passengers} / ${hit.capacity}`;
+    const dist    = Math.hypot(hit.x - USER.x, hit.y - USER.y);
+    const distKm  = (dist / 500).toFixed(2);
+    const eta     = Math.max(1, Math.round(dist / (hit.speed * 60)));
+    const atStop  = hit.pauseTime > 0;
+
+    document.getElementById('tip-badge').textContent = hit.route.num;
+    document.getElementById('tip-badge').style.background = hit.route.color;
+    document.getElementById('tip-name').textContent = `Línea ${hit.route.num}`;
+    document.getElementById('tip-dest').textContent = hit.route.dest;
+    document.getElementById('tip-speed').textContent = atStop ? '0 km/h' : `${hit.dispSpeed} km/h`;
+    document.getElementById('tip-dist').textContent  = `${distKm} km de ti`;
+    document.getElementById('tip-eta').textContent   = `${eta} min`;
+    document.getElementById('tip-pass').textContent  = `${hit.passengers} / ${hit.capacity}`;
+    document.getElementById('tip-status').textContent = atStop
+      ? `⏸ Parado (${hit.pauseTime.toFixed(1)}s)`
+      : '▶ En ruta';
+
     tip.style.display = 'block';
-    const px = e.clientX - canvas.getBoundingClientRect().left + 16;
-    const py = e.clientY - canvas.getBoundingClientRect().top - 10;
-    tip.style.left = Math.min(px, canvas.width - 210) + 'px';
-    tip.style.top  = Math.min(py, canvas.height - 160) + 'px';
+    const tipW = 210, tipH = 170;
+    tip.style.left = (Math.min(cx + 18, canvas.width - tipW - 10)) + 'px';
+    tip.style.top  = (Math.min(cy - 10, canvas.height - tipH - 10)) + 'px';
   } else {
     tip.style.display = 'none';
   }
-});
+}
+
 canvas.addEventListener('mouseleave', () => {
-  document.getElementById('tooltip').style.display = 'none';
+  document.getElementById('tip').style.display = 'none';
 });
 
-// touch support
-canvas.addEventListener('touchstart', e => {
-  const t = e.touches[0];
-  const rect = canvas.getBoundingClientRect();
-  const mx = (t.clientX - rect.left) / canvas.width;
-  const my = (t.clientY - rect.top)  / canvas.height;
-  const hit = buses.find(b => Math.hypot(b.x - mx, b.y - my) < 0.05);
-  if (hit) showToast(`Bus ${hit.num} — ${Math.round(hit.speed)} km/h · ETA: ${Math.max(1, Math.round(Math.hypot(hit.x-0.45,hit.y-0.45)*8/(hit.speed/60)))} min`);
-});
+// ══════════════════════════════════════════════════════════════
+// SIDEBAR RENDERERS
+// ══════════════════════════════════════════════════════════════
+function distKm(wx, wy) {
+  return Math.hypot(wx - USER.x, wy - USER.y) / 500;
+}
 
-// ──────────────────────────────────────────────────────────────────────
-// SIDEBAR: BUSES LIST
-// ──────────────────────────────────────────────────────────────────────
+function occColor(pct) {
+  if (pct > 78) return 'var(--red)';
+  if (pct > 52) return 'var(--yellow)';
+  return 'var(--green)';
+}
+function etaBadge(eta) {
+  if (eta <= 3) return 'bg-green';
+  if (eta <= 7) return 'bg-yellow';
+  return 'bg-orange';
+}
+
 function renderBuses() {
   const list = document.getElementById('buses-list');
-  const ux = 0.45, uy = 0.45;
-  const near = buses
-    .map(b => ({ ...b, dist: Math.hypot(b.x - ux, b.y - uy) * 8 }))
-    .sort((a, b) => a.dist - b.dist)
-    .slice(0, 7);
+  const sorted = BUSES
+    .map(b => ({ b, km: distKm(b.x, b.y) }))
+    .sort((a, z) => a.km - z.km)
+    .slice(0, 8);
 
-  list.innerHTML = near.map(b => {
-    const eta = Math.max(1, Math.round(b.dist / (b.speed / 60)));
-    const occ = Math.round(b.passengers / b.capacity * 100);
-    const occColor = occ > 80 ? 'var(--neon-orange)' : occ > 50 ? 'var(--neon-yellow)' : 'var(--neon-green)';
-    const etaBadge = eta <= 3 ? 'badge-green' : eta <= 7 ? 'badge-yellow' : 'badge-orange';
-    return `
-      <div class="bus-item" style="--accent:${b.color}; animation-delay:${Math.random()*0.2}s;">
-        <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:${b.color};border-radius:3px 0 0 3px;box-shadow:0 0 8px ${b.color}80;"></div>
-        <div class="bus-item-header">
-          <div>
-            <div class="bus-num" style="color:${b.color};text-shadow:0 0 10px ${b.color}70;">Línea ${b.num}</div>
-            <div class="bus-dest">${b.dest}</div>
+  list.innerHTML = `
+    <div class="sec-label">Buses más cercanos</div>
+    ${sorted.map(({ b, km }, idx) => {
+      const eta  = Math.max(1, Math.round(km / (b.speed / 500 * 60)));
+      const occ  = Math.round(b.passengers / b.capacity * 100);
+      const dest = b.route.dest.split('—').map(s => s.trim());
+      const atStop = b.pauseTime > 0;
+      return `
+        <div class="bus-card" style="animation-delay:${idx*0.04}s">
+          <div class="bc-stripe" style="background:${b.route.color}"></div>
+          <div class="bc-top">
+            <div class="bc-left">
+              <span class="bc-num" style="background:${b.route.color}">${b.route.num}</span>
+              <div class="bc-info">
+                <div class="bc-dest">${dest[0]} ${dest[1] ? '→' : ''} ${dest[1] || ''}</div>
+                <div class="bc-sub">${atStop ? '⏸ Parado en parada' : '▶ En ruta'}</div>
+              </div>
+            </div>
+            <span class="badge ${etaBadge(eta)}">${eta} min</span>
           </div>
-          <div class="card-badge ${etaBadge}">${eta} min</div>
+          <div class="bc-metrics">
+            <div class="bc-m">
+              <span class="bc-mv">${atStop ? 0 : b.dispSpeed}</span>
+              <span class="bc-ml">km/h</span>
+            </div>
+            <div class="bc-m">
+              <span class="bc-mv">${km.toFixed(2)}</span>
+              <span class="bc-ml">km dist.</span>
+            </div>
+            <div class="bc-m">
+              <span class="bc-mv" style="color:${occColor(occ)}">${occ}%</span>
+              <span class="bc-ml">ocupado</span>
+            </div>
+          </div>
+          <div style="padding-left:10px;margin-top:8px;">
+            <div class="prog-bg">
+              <div class="prog-fill" style="width:${occ}%;background:${occColor(occ)}"></div>
+            </div>
+          </div>
         </div>
-        <div class="bus-metrics">
-          <div class="bus-metric">
-            <span class="bm-val" style="color:${b.color}">${Math.round(b.speed)}</span>
-            <span class="bm-lbl">km/h</span>
-          </div>
-          <div class="bus-metric">
-            <span class="bm-val">${b.dist.toFixed(1)}</span>
-            <span class="bm-lbl">km dist</span>
-          </div>
-          <div class="bus-metric">
-            <span class="bm-val" style="color:${occColor}">${occ}%</span>
-            <span class="bm-lbl">ocupado</span>
-          </div>
-        </div>
-        <div class="prog-bar" style="margin-top:8px;">
-          <div class="prog-fill" style="width:${occ}%;background:${occColor};"></div>
-        </div>
-      </div>
-    `;
-  }).join('');
+      `;
+    }).join('')}
+  `;
 }
 
-// ──────────────────────────────────────────────────────────────────────
-// SIDEBAR: STOPS LIST
-// ──────────────────────────────────────────────────────────────────────
 function renderStops() {
   const list = document.getElementById('stops-list');
-  list.innerHTML = STOPS.map((s, i) => {
-    const pills = s.routes.map(r => {
-      const route = ROUTES.find(x => x.num === r);
-      const col = route ? route.color : '#fff';
-      return `<span class="route-pill" style="background:${col}22;color:${col};border:1px solid ${col}55;">${r}</span>`;
-    }).join('');
-    return `
-      <div class="stop-item" style="animation-delay:${i*0.05}s;">
-        <div class="stop-header">
-          <div class="stop-icon">🚏</div>
-          <div>
-            <div class="stop-name">${s.name}</div>
-            <div style="font-size:10px;color:var(--text-dim);margin-top:1px;">${s.routes.length} líneas disponibles</div>
+  const sorted = STOPS_UNIQUE
+    .map(s => ({ s, km: distKm(s.x, s.y) }))
+    .sort((a, z) => a.km - z.km);
+
+  list.innerHTML = `
+    <div class="sec-label">Paradas cercanas</div>
+    ${sorted.map(({ s, km }, i) => {
+      const chips = s.routes.map(num => {
+        const r = ROUTES.find(r => r.num === num);
+        return r ? `<span class="chip" style="background:${r.color}">${num}</span>` : '';
+      }).join('');
+
+      // Closest bus to this stop
+      const nearBus = BUSES
+        .filter(b => s.routes.includes(b.route.num))
+        .map(b => {
+          const d = Math.hypot(b.x - s.x, b.y - s.y);
+          return { b, eta: Math.max(0, Math.round(d / (b.speed * 60))) };
+        })
+        .sort((a, z) => a.eta - z.eta)[0];
+
+      return `
+        <div class="stop-card" style="animation-delay:${i*0.04}s">
+          <div class="stop-hd">
+            <div class="stop-icon">🚏</div>
+            <div class="stop-info">
+              <div class="stop-name">${s.name}</div>
+              <div class="stop-sub">${s.routes.length} línea${s.routes.length>1?'s':''}${nearBus ? ` · Próximo en ${nearBus.eta} min` : ''}</div>
+            </div>
+            <div class="stop-dist">${km.toFixed(2)} km</div>
           </div>
-          <div class="stop-dist">${s.dist.toFixed(2)} km</div>
+          <div class="route-chips">${chips}</div>
         </div>
-        <div class="stop-routes">${pills}</div>
-      </div>
-    `;
-  }).join('');
+      `;
+    }).join('')}
+  `;
 }
 
-// ──────────────────────────────────────────────────────────────────────
-// SIDEBAR: TRAFFIC
-// ──────────────────────────────────────────────────────────────────────
 function renderTraffic() {
-  // bars
-  const tbars = document.getElementById('traffic-bars');
-  tbars.innerHTML = STREETS.map(s => {
-    const pct = Math.round(s.traffic * 100);
-    const col = trafficColor(s.traffic);
-    return `
-      <div class="t-row">
-        <div class="t-name">${s.name}</div>
-        <div class="t-bar-bg">
-          <div class="t-bar-fill" style="width:${pct}%;background:${col};box-shadow:0 0 6px ${col}80;"></div>
-        </div>
-        <div class="t-pct" style="color:${col}">${pct}%</div>
-      </div>
-    `;
-  }).join('');
-
-  // gauges
-  const gDiv = document.getElementById('gauges');
-  const gData = [
-    { val: '38', unit: 'km/h', lbl: 'Vel. media', col: 'var(--neon-yellow)' },
-    { val: '52%', unit: '',    lbl: 'Congestión', col: 'var(--neon-orange)' },
-    { val: '4.2', unit: 'min', lbl: 'Demora media', col: 'var(--neon-pink)' },
-    { val: '143', unit: 'veh', lbl: 'Vehículos/h', col: 'var(--neon-cyan)' },
+  const panel = document.getElementById('traffic-panel');
+  const tData = [
+    { name:'Av. Insurgentes',  pct: 64 },
+    { name:'Av. Juárez',       pct: 77 },
+    { name:'Bulevar Central',  pct: 82 },
+    { name:'Ruta Costera',     pct: 43 },
+    { name:'Diag. Reforma',    pct: 55 },
+    { name:'Av. del Sur',      pct: 38 },
   ];
-  gDiv.innerHTML = gData.map(g => `
-    <div class="gauge card">
-      <div class="gauge-val" style="color:${g.col}">${g.val}<span class="gauge-unit"> ${g.unit}</span></div>
-      <div class="gauge-lbl">${g.lbl}</div>
-    </div>
-  `).join('');
+  const tc = p => p > 65 ? 'var(--red)' : p > 45 ? 'var(--yellow)' : 'var(--green)';
+  const ovLabel = p => p > 65 ? 'Alto' : p > 45 ? 'Moderado' : 'Fluido';
+  const avg = Math.round(tData.reduce((a,d)=>a+d.pct,0)/tData.length);
 
-  // incidents
-  const inc = document.getElementById('incidents-list');
-  inc.innerHTML = INCIDENTS.map(i => `
-    <div class="incident" style="background:${i.color};border-color:${i.borderColor};">
-      <div class="incident-icon" style="background:${i.color};">${i.icon}</div>
-      <div class="incident-body">
-        <div class="incident-title">${i.title}</div>
-        <div class="incident-sub">${i.sub}</div>
+  panel.innerHTML = `
+    <div class="sec-label">Congestión por vía</div>
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">🚦 Estado vial</div>
+        <span class="badge ${avg>65?'bg-red':avg>45?'bg-yellow':'bg-green'}">${ovLabel(avg)}</span>
+      </div>
+      ${tData.map(d => `
+        <div class="t-row">
+          <div class="t-label">${d.name}</div>
+          <div class="t-bg"><div class="t-fill" style="width:${d.pct}%;background:${tc(d.pct)}"></div></div>
+          <div class="t-pct" style="color:${tc(d.pct)}">${d.pct}%</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="sec-label">Métricas generales</div>
+    <div class="gauges">
+      <div class="gauge">
+        <div class="gauge-val" style="color:var(--yellow)">38<span class="gauge-unit"> km/h</span></div>
+        <div class="gauge-lbl">Vel. media</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-val" style="color:var(--orange)">${avg}<span class="gauge-unit">%</span></div>
+        <div class="gauge-lbl">Congestión</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-val" style="color:var(--red)">4.2<span class="gauge-unit"> min</span></div>
+        <div class="gauge-lbl">Demora media</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-val" style="color:var(--blue)">${BUSES.length}</div>
+        <div class="gauge-lbl">Buses activos</div>
       </div>
     </div>
-  `).join('');
+
+    <div class="sec-label">Incidentes activos</div>
+    <div class="incident" style="border-color:rgba(249,171,0,0.25)">
+      <div class="inc-icon">⚠️</div>
+      <div><div class="inc-title">Obra Bulevar Central</div><div class="inc-sub">Carril derecho bloqueado · ~500m</div></div>
+    </div>
+    <div class="incident" style="border-color:rgba(219,68,55,0.25)">
+      <div class="inc-icon">🚧</div>
+      <div><div class="inc-title">Accidente Av. Juárez</div><div class="inc-sub">Tráfico lento · 1.2 km afectados</div></div>
+    </div>
+    <div class="incident" style="border-color:rgba(66,133,244,0.2)">
+      <div class="inc-icon">ℹ️</div>
+      <div><div class="inc-title">Evento especial C. Norte</div><div class="inc-sub">Desviación temporal hasta 18:00</div></div>
+    </div>
+  `;
 }
 
-// ──────────────────────────────────────────────────────────────────────
-// SPARKLINE
-// ──────────────────────────────────────────────────────────────────────
-function drawSpark() {
-  const sc = document.getElementById('spark');
-  if (!sc) return;
-  sc.width = sc.clientWidth || 280;
-  sc.height = 36;
-  const sctx = sc.getContext('2d');
-  const pts = Array.from({ length: 24 }, (_, i) => {
-    const base = 35 + 15 * Math.sin(i * 0.4) + Math.random() * 10;
-    return base;
-  });
-  const max = Math.max(...pts), min = Math.min(...pts);
-  const W = sc.width, H = sc.height;
-  const pad = 4;
+function renderInfo() {
+  const panel = document.getElementById('info-panel');
+  panel.innerHTML = `
+    <div class="sec-label">Estado del sistema</div>
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">📋 Flota</div>
+        <span class="badge bg-green">Operativo</span>
+      </div>
+      <div class="card-row"><span class="cr-label">Buses totales</span><span class="cr-val" style="color:var(--blue)">47</span></div>
+      <div class="card-row"><span class="cr-label">En ruta ahora</span><span class="cr-val" style="color:var(--green)">38</span></div>
+      <div class="card-row"><span class="cr-label">Mantenimiento</span><span class="cr-val" style="color:var(--orange)">9</span></div>
+      <div class="card-row"><span class="cr-label">Rutas activas</span><span class="cr-val">5 / 5</span></div>
+      <div class="card-row"><span class="cr-label">Paradas</span><span class="cr-val">${STOPS_UNIQUE.length} registradas</span></div>
+      <div class="card-row"><span class="cr-label">Pasajeros hoy</span><span class="cr-val" id="pcount">12,480</span></div>
+    </div>
 
-  sctx.clearRect(0, 0, W, H);
+    <div class="sec-label">Rutas activas</div>
+    ${ROUTES.map(r => `
+      <div class="card" style="padding:10px 12px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="chip" style="background:${r.color}">${r.num}</span>
+          <span style="font-size:12px;font-weight:500">${r.dest}</span>
+        </div>
+        <div style="margin-top:6px;font-size:11px;color:var(--text-muted)">
+          ${BUSES.filter(b=>b.route.id===r.id).length} buses en servicio · 
+          ${r.stopPts.length} paradas
+        </div>
+      </div>
+    `).join('')}
 
-  // gradient fill
-  const grad = sctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, 'rgba(0,229,255,0.3)');
-  grad.addColorStop(1, 'rgba(0,229,255,0)');
+    <div class="sec-label">Calidad de servicio</div>
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">⭐ Valoración</div>
+        <span class="badge bg-blue">4.3 / 5</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">Puntualidad</div>
+      <div class="prog-bg"><div class="prog-fill" style="width:78%;background:var(--green)"></div></div>
+      <div style="font-size:11px;color:var(--text-muted);margin:8px 0 4px">Limpieza</div>
+      <div class="prog-bg"><div class="prog-fill" style="width:85%;background:var(--blue)"></div></div>
+      <div style="font-size:11px;color:var(--text-muted);margin:8px 0 4px">Comodidad</div>
+      <div class="prog-bg"><div class="prog-fill" style="width:70%;background:var(--yellow)"></div></div>
+    </div>
 
-  sctx.beginPath();
-  pts.forEach((p, i) => {
-    const x = pad + i * (W - pad * 2) / (pts.length - 1);
-    const y = H - pad - (p - min) / (max - min) * (H - pad * 2);
-    i === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
-  });
-  sctx.lineTo(W - pad, H);
-  sctx.lineTo(pad, H);
-  sctx.closePath();
-  sctx.fillStyle = grad;
-  sctx.fill();
-
-  // line
-  sctx.beginPath();
-  pts.forEach((p, i) => {
-    const x = pad + i * (W - pad * 2) / (pts.length - 1);
-    const y = H - pad - (p - min) / (max - min) * (H - pad * 2);
-    i === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
-  });
-  sctx.shadowColor = '#00e5ff';
-  sctx.shadowBlur = 5;
-  sctx.strokeStyle = '#00e5ff';
-  sctx.lineWidth = 2;
-  sctx.stroke();
-  sctx.shadowBlur = 0;
+    <div class="sec-label">Telemetría GPS</div>
+    <div class="card">
+      <div class="card-row"><span class="cr-label">Última sync</span><span class="cr-val" id="last-upd">—</span></div>
+      <div class="card-row"><span class="cr-label">Latencia GPS</span><span class="cr-val" style="color:var(--green)">42 ms</span></div>
+      <div class="card-row"><span class="cr-label">Precisión</span><span class="cr-val">±4.2 m</span></div>
+      <div class="card-row"><span class="cr-label">Cobertura</span><span class="cr-val" style="color:var(--green)">98.7%</span></div>
+    </div>
+  `;
 }
 
-// ──────────────────────────────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════
 // TABS
-// ──────────────────────────────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
-    if (btn.dataset.tab === 'trafico') setTimeout(drawSpark, 50);
   });
 });
 
-// ──────────────────────────────────────────────────────────────────────
-// CLOCK
-// ──────────────────────────────────────────────────────────────────────
-function updateClock() {
+// ══════════════════════════════════════════════════════════════
+// CLOCK & PERIODIC UPDATES
+// ══════════════════════════════════════════════════════════════
+function tick() {
   const now = new Date();
-  document.getElementById('clock').textContent = now.toLocaleTimeString('es-ES');
-  document.getElementById('last-upd').textContent = now.toLocaleTimeString('es-ES');
+  const ts  = now.toLocaleTimeString('es-MX');
+  document.getElementById('clock').textContent = ts;
+  const lUpd = document.getElementById('last-upd');
+  if (lUpd) lUpd.textContent = ts;
 }
-setInterval(updateClock, 1000);
-updateClock();
+setInterval(tick, 1000);
+tick();
 
-// ──────────────────────────────────────────────────────────────────────
-// DYNAMIC UPDATES
-// ──────────────────────────────────────────────────────────────────────
-let passengerCount = 12480;
-function updateSidebarData() {
+let pcount = 12480;
+function periodicUpdate() {
   renderBuses();
-  passengerCount += Math.floor(Math.random() * 8);
-  document.getElementById('passenger-count').textContent = passengerCount.toLocaleString('es-ES');
+  pcount += Math.floor(Math.random() * 7);
+  const el = document.getElementById('pcount');
+  if (el) el.textContent = pcount.toLocaleString('es-MX');
 
-  // update traffic slightly
-  STREETS.forEach(s => {
-    s.traffic = Math.max(0.1, Math.min(0.95, s.traffic + (Math.random() - 0.5) * 0.03));
-  });
+  // Header ETA
+  const closest = BUSES
+    .map(b => ({ km: distKm(b.x, b.y), speed: b.speed }))
+    .sort((a, z) => a.km - z.km)[0];
+  if (closest) {
+    const eta = Math.max(1, Math.round(closest.km / (closest.speed / 500 * 60)));
+    document.getElementById('h-eta').textContent = eta + ' min';
+  }
 
-  // header stats
-  const ux = 0.45, uy = 0.45;
-  const closest = buses
-    .map(b => ({ dist: Math.hypot(b.x - ux, b.y - uy) * 8, speed: b.speed }))
-    .sort((a, b) => a.dist - b.dist)[0];
-  const eta = Math.max(1, Math.round(closest.dist / (closest.speed / 60)));
-  document.getElementById('h-avg').textContent = eta + ' min';
-  const avgTraffic = STREETS.reduce((a, s) => a + s.traffic, 0) / STREETS.length;
-  const tEl = document.getElementById('h-traffic');
-  if (avgTraffic < 0.4) { tEl.textContent = 'Bajo'; tEl.style.color = 'var(--neon-green)'; }
-  else if (avgTraffic < 0.65) { tEl.textContent = 'Mod.'; tEl.style.color = 'var(--neon-yellow)'; }
-  else { tEl.textContent = 'Alto'; tEl.style.color = 'var(--neon-orange)'; }
+  // Header buses count
+  document.getElementById('h-buses').textContent = BUSES.length;
 }
+setInterval(periodicUpdate, 3000);
 
-// ──────────────────────────────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════
+// SEARCH
+// ══════════════════════════════════════════════════════════════
+document.getElementById('search-input').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase().trim();
+  if (!q) return;
+  const stop  = STOPS_UNIQUE.find(s => s.name.toLowerCase().includes(q));
+  const route = ROUTES.find(r => r.num.toLowerCase() === q || r.dest.toLowerCase().includes(q));
+  if (stop) {
+    cam.x = stop.x; cam.y = stop.y;
+    cam.zoom = 0.8;
+    updateZoomBadge();
+    showToast('📍 ' + stop.name);
+  } else if (route) {
+    const mid = route.path[Math.floor(route.path.length / 2)];
+    cam.x = mid.x; cam.y = mid.y;
+    cam.zoom = 0.5;
+    updateZoomBadge();
+    showToast('🚌 Línea ' + route.num + ' — ' + route.dest);
+  }
+});
+
+// ══════════════════════════════════════════════════════════════
 // TOAST
-// ──────────────────────────────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════
+let toastTO;
 function showToast(msg) {
   const t = document.getElementById('toast');
+  clearTimeout(toastTO);
   t.textContent = msg;
   t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2800);
+  toastTO = setTimeout(() => t.classList.remove('show'), 3200);
 }
 
-let toastTimer;
-function randomToast() {
-  const msgs = [
-    '🚌 Bus 42 llega en 2 min a Plaza Mayor',
-    '⚠️ Tráfico alto en Bulevar Central',
-    '🚏 Bus 7A pasando por Campus Sur',
-    '✅ Desvío en Calle 5 levantado',
-    '🚌 Bus X3 con retraso de 3 min',
-    '📍 Nueva parada habilitada en Av. Libertad',
-  ];
-  showToast(msgs[Math.floor(Math.random() * msgs.length)]);
-  toastTimer = setTimeout(randomToast, 8000 + Math.random() * 10000);
+const TOASTS = [
+  '🚌 Bus 42 llega en 2 min a Plaza Mayor',
+  '⚠️ Tráfico moderado en Bulevar Central',
+  '🚏 Bus 7A pasando por Mercado Central',
+  '🚌 Bus X3 exprés en camino — sin retrasos',
+  '✅ Incidente en C. Norte resuelto',
+  '🚌 Bus 15 llegando vía Diagonal Reforma',
+];
+function scheduleToast() {
+  showToast(TOASTS[Math.floor(Math.random() * TOASTS.length)]);
+  setTimeout(scheduleToast, 11000 + Math.random() * 10000);
 }
 
-// ──────────────────────────────────────────────────────────────────────
-// ZOOM
-// ──────────────────────────────────────────────────────────────────────
-document.getElementById('zoom-in').addEventListener('click', () => {
-  scale = Math.min(2, scale + 0.1);
-  showToast('🔍 Zoom: ' + Math.round(scale * 100) + '%');
-});
-document.getElementById('zoom-out').addEventListener('click', () => {
-  scale = Math.max(0.5, scale - 0.1);
-  showToast('🔍 Zoom: ' + Math.round(scale * 100) + '%');
-});
+// ══════════════════════════════════════════════════════════════
+// RESIZE & INIT
+// ══════════════════════════════════════════════════════════════
+function resize() {
+  const wrap   = document.getElementById('map-wrap');
+  canvas.width  = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
 
-// ──────────────────────────────────────────────────────────────────────
-// SEARCH
-// ──────────────────────────────────────────────────────────────────────
-document.getElementById('search-input').addEventListener('input', e => {
-  const q = e.target.value.toLowerCase();
-  if (!q) return;
-  const match = STOPS.find(s => s.name.toLowerCase().includes(q));
-  if (match) showToast('📍 Mostrando: ' + match.name);
-});
-
-// ──────────────────────────────────────────────────────────────────────
-// INIT
-// ──────────────────────────────────────────────────────────────────────
-window.addEventListener('resize', () => {
-  resizeCanvas();
-});
-
-resizeCanvas();
+window.addEventListener('resize', resize);
+resize();
 renderBuses();
 renderStops();
 renderTraffic();
-loop();
-
-setInterval(updateSidebarData, 3000);
-setTimeout(randomToast, 4000);
+renderInfo();
+updateZoomBadge();
+requestAnimationFrame(loop);
+setTimeout(scheduleToast, 5000);
 </script>
 </body>
 </html>
